@@ -1,6 +1,7 @@
 package com.github.gameclean.infrastructure.terminal.presenter;
 
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.model.scene.SceneId;
 import com.github.gameclean.core.usecase.explore.ExaminePresenterOutputPort;
@@ -52,7 +53,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class TerminalExaminePresenter
-        implements OrientPlayerPresenterOutputPort, SelectTargetPresenterOutputPort<Item>, ExaminePresenterOutputPort {
+        implements OrientPlayerPresenterOutputPort, SelectTargetPresenterOutputPort<ItemPile>, ExaminePresenterOutputPort {
 
     OrientRenderer orientRenderer;
     ItemRenderer itemRenderer;
@@ -65,7 +66,7 @@ public class TerminalExaminePresenter
     }
 
     @Override
-    public void presentContainerContents(Item container, List<Item> contents) {
+    public void presentContainerContents(Item container, List<ItemPile> contents) {
         itemRenderer.renderContainerContents(container, contents);
     }
 
@@ -75,18 +76,18 @@ public class TerminalExaminePresenter
     }
 
     @Override
-    public void presentAmbiguousTarget(String target, List<Item> candidates) {
+    public void presentAmbiguousTarget(String target, List<ItemPile> candidates) {
         // Decide the menu order once, here — the visible menu and the remembered offer are produced from it.
-        List<Item> ordered = candidates.stream()
-                .sorted(Comparator.comparing(Item::getShortDescription)
-                        .thenComparing(item -> item.getId().asString()))
+        List<ItemPile> ordered = candidates.stream()
+                .sorted(Comparator.comparing((ItemPile pile) -> pile.representative().getShortDescription())
+                        .thenComparing(ItemPile::idToken))
                 .toList();
         itemRenderer.renderAmbiguousTarget(target, ordered);                                  // the visible face
         // Flatten the identities to raw tokens here, on the driven side where the model legitimately lives, so
         // the buffer (read by the primary console adapter) stays model-free. Tag the offer EXAMINE so a later
         // bare number resumes examining (not taking).
         affordanceContext.offer(AffordanceKind.EXAMINE,
-                ordered.stream().map(item -> item.getId().asString()).toList());                  // the latent face
+                ordered.stream().map(ItemPile::idToken).toList());                  // the latent face
     }
 
     @Override

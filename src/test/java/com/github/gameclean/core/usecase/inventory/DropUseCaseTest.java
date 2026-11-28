@@ -2,6 +2,7 @@ package com.github.gameclean.core.usecase.inventory;
 
 import com.github.gameclean.core.model.combat.HitPoints;
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.ItemId;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.player.Player;
@@ -57,7 +58,7 @@ class DropUseCaseTest {
     @Mock
     private OrientPlayerSubcaseInputPort orientPlayerSubcase;
     @Mock
-    private SelectTargetSubcaseInputPort<PlayerId, Item> selectTargetSubcase;
+    private SelectTargetSubcaseInputPort<PlayerId, ItemPile> selectTargetSubcase;
     @Mock
     private ItemRepositoryOperationsOutputPort itemOps;
     @Mock
@@ -70,7 +71,7 @@ class DropUseCaseTest {
     void dropsTheItemDesignatedByDescriptionAndPresentsItAfterCommit() {
         orientedAtScn1();
         Item dagger = heldItem("itm1", "A rusty dagger.");
-        when(selectTargetSubcase.playerDesignatesTarget("dagger", SELF)).thenReturn(dagger);
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", SELF)).thenReturn(pileOf(dagger));
         runTransaction(txOps);
 
         useCase.playerDropsTarget("dagger");
@@ -88,7 +89,7 @@ class DropUseCaseTest {
         orientedAtScn1();
         Item dagger = heldItem("itm1", "A rusty dagger.");
         when(selectTargetSubcase.playerDesignatesChosenCandidate(2, List.of("itm0", "itm1"), SELF))
-                .thenReturn(dagger);
+                .thenReturn(pileOf(dagger));
         runTransaction(txOps);
 
         useCase.playerDropsChosenCandidate(2, List.of("itm0", "itm1"));
@@ -102,7 +103,7 @@ class DropUseCaseTest {
     void propagatesALockLossToTheCatchAllInsteadOfHandlingIt() {
         orientedAtScn1();
         Item dagger = heldItem("itm1", "A rusty dagger.");
-        when(selectTargetSubcase.playerDesignatesTarget("dagger", SELF)).thenReturn(dagger);
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", SELF)).thenReturn(pileOf(dagger));
         // Unreachable today (a held item is single-writer) — precisely why drop mints no lock-loss outcome:
         // were it ever to fire, it is a wiring surprise and rides to the catch-all as a fault.
         OptimisticLockingError loss = new OptimisticLockingError("stale version");
@@ -179,5 +180,9 @@ class DropUseCaseTest {
                 .fullDescription("The gate's iron hinges have long since rusted shut.")
                 .exits(List.of())
                 .build();
+    }
+
+    private static ItemPile pileOf(Item item) {
+        return ItemPile.pilesOf(List.of(item)).get(0);
     }
 }

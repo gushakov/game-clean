@@ -1,6 +1,6 @@
 package com.github.gameclean.infrastructure.terminal.presenter;
 
-import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.npc.Npc;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.model.scene.Scene;
@@ -39,7 +39,7 @@ public class TerminalLookPresenter implements OrientPlayerPresenterOutputPort, L
     Console console;
 
     @Override
-    public void presentScene(Scene scene, List<Item> itemsOnGround, List<Npc> npcsPresent) {
+    public void presentScene(Scene scene, List<ItemPile> itemsOnGround, List<Npc> npcsPresent) {
         sceneRenderer.renderScene(scene, itemsOnGround, npcsPresent);
     }
 

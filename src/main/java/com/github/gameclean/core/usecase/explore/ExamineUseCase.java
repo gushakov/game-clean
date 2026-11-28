@@ -1,6 +1,7 @@
 package com.github.gameclean.core.usecase.explore;
 
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.scene.SceneId;
 import com.github.gameclean.core.port.SubcaseAlreadyPresented;
 import com.github.gameclean.core.port.persistence.ItemRepositoryOperationsOutputPort;
@@ -42,15 +43,15 @@ public class ExamineUseCase implements ExamineInputPort {
 
     ExaminePresenterOutputPort presenter;
     OrientPlayerSubcaseInputPort orientPlayerSubcase;
-    SelectTargetSubcaseInputPort<SceneId, Item> selectTargetSubcase;
+    SelectTargetSubcaseInputPort<SceneId, ItemPile> selectTargetSubcase;
     ItemRepositoryOperationsOutputPort itemOps;
 
     @Override
     public void playerExaminesTarget(String target) {
         try {
             OrientPlayerResult bearings = orientPlayerSubcase.playerGetsBearings();
-            Item item = selectTargetSubcase.playerDesignatesTarget(target, bearings.getScene().getId());
-            revealItem(item);
+            ItemPile pile = selectTargetSubcase.playerDesignatesTarget(target, bearings.getScene().getId());
+            revealItem(pile.representative());
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {
@@ -62,9 +63,9 @@ public class ExamineUseCase implements ExamineInputPort {
     public void playerExaminesChosenCandidate(int ordinal, List<String> offeredCandidateTokens) {
         try {
             OrientPlayerResult bearings = orientPlayerSubcase.playerGetsBearings();
-            Item item = selectTargetSubcase.playerDesignatesChosenCandidate(
+            ItemPile pile = selectTargetSubcase.playerDesignatesChosenCandidate(
                     ordinal, offeredCandidateTokens, bearings.getScene().getId());
-            revealItem(item);
+            revealItem(pile.representative());
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {
@@ -77,10 +78,14 @@ public class ExamineUseCase implements ExamineInputPort {
      * domain fact. A container reveals its contents (the containment query); a plain item reveals its
      * description. This is a factored terminal presentation — the helper is each interaction's last act and
      * returns nothing — not the forbidden present-then-continue straddle.
+     *
+     * <p>The item revealed is the one standing for the designated pile: the members of a countable pile are
+     * interchangeable, and a container is always a pile of one (a countable item is never a container). The
+     * contents are presented as piles, like the ground.
      */
     private void revealItem(Item item) {
         if (item.isContainer()) {
-            presenter.presentContainerContents(item, itemOps.findItemsInside(item.getId()));
+            presenter.presentContainerContents(item, ItemPile.pilesOf(itemOps.findItemsInside(item.getId())));
         } else {
             presenter.presentItemDescription(item);
         }

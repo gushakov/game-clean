@@ -162,6 +162,17 @@ class GameSeedYamlReaderTest {
     }
 
     @Test
+    void readsTheAuthoredCountableFlagDefaultingToFalse() {
+        GameSeed seed = readSeed();
+
+        // itm3 (the copper coin) authors `countable: true`: three spawn in the courtyard and list as one pile.
+        // Every other item omits the key, and absence is false.
+        assertThat(seed.getItems()).extracting(ItemEntry::getId, ItemEntry::isCountable).containsExactly(
+                tuple("itm1", false), tuple("itm2", false), tuple("itm3", true), tuple("itm4", false),
+                tuple("itm5", false), tuple("itm6", false));
+    }
+
+    @Test
     void readsTheAuthoredOffersOnNpcsInOrderDefaultingToEmpty() {
         GameSeed seed = readSeed();
 

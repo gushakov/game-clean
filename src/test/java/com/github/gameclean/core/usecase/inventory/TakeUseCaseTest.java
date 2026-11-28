@@ -2,6 +2,7 @@ package com.github.gameclean.core.usecase.inventory;
 
 import com.github.gameclean.core.model.combat.HitPoints;
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.ItemId;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.player.Player;
@@ -59,7 +60,7 @@ class TakeUseCaseTest {
     @Mock
     private OrientPlayerSubcaseInputPort orientPlayerSubcase;
     @Mock
-    private SelectTargetSubcaseInputPort<SceneId, Item> selectTargetSubcase;
+    private SelectTargetSubcaseInputPort<SceneId, ItemPile> selectTargetSubcase;
     @Mock
     private ItemRepositoryOperationsOutputPort itemOps;
     @Mock
@@ -72,7 +73,7 @@ class TakeUseCaseTest {
     void takesTheItemDesignatedByDescriptionAndPresentsItAfterCommit() {
         orientedAtScn1();
         Item dagger = groundItem("itm1", "A rusty dagger.");
-        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(dagger);
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(pileOf(dagger));
         runLockAwareTransactionWithResult(txOps);
 
         useCase.playerTakesTarget("dagger");
@@ -89,11 +90,30 @@ class TakeUseCaseTest {
     }
 
     @Test
+    void takesOneItemOfACountablePileTheFirstById() {
+        orientedAtScn1();
+        Item firstCoin = groundCoin("itmC0inAaaa");
+        Item secondCoin = groundCoin("itmC0inBbbb");
+        Item thirdCoin = groundCoin("itmC0inCccc");
+        when(selectTargetSubcase.playerDesignatesTarget("coin", HERE))
+                .thenReturn(ItemPile.pilesOf(List.of(thirdCoin, firstCoin, secondCoin)).get(0));
+        runLockAwareTransactionWithResult(txOps);
+
+        useCase.playerTakesTarget("coin");
+
+        // One coin is taken — the first by id — and only that one is written.
+        Item saved = capturedSavedItem();
+        assertThat(saved.getId()).isEqualTo(firstCoin.getId());
+        assertThat(saved.getLocation()).isEqualTo(new Location.HeldBy(PlayerId.of("plr1")));
+        verify(presenter).presentItemTaken(saved);
+    }
+
+    @Test
     void takesTheChosenCandidateAndPresentsItAfterCommit() {
         orientedAtScn1();
         Item dagger = groundItem("itm1", "A rusty dagger.");
         when(selectTargetSubcase.playerDesignatesChosenCandidate(2, List.of("itm0", "itm1"), HERE))
-                .thenReturn(dagger);
+                .thenReturn(pileOf(dagger));
         runLockAwareTransactionWithResult(txOps);
 
         useCase.playerTakesChosenCandidate(2, List.of("itm0", "itm1"));
@@ -107,7 +127,7 @@ class TakeUseCaseTest {
     void presentsItemGotAwayWhenTheVersionedWriteLosesTheRace() {
         orientedAtScn1();
         Item dagger = groundItem("itm1", "A rusty dagger.");
-        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(dagger);
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(pileOf(dagger));
         // The item was present when selected, but another actor's take committed first.
         doThrow(new OptimisticLockingError("stale version")).when(itemOps).saveItem(any());
         runLockAwareTransactionWithResult(txOps);
@@ -123,7 +143,7 @@ class TakeUseCaseTest {
     void presentsOnlyTheErrorWhenTheWriteFailsInsideTheTransaction() {
         orientedAtScn1();
         Item dagger = groundItem("itm1", "A rusty dagger.");
-        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(dagger);
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(pileOf(dagger));
         PersistenceOperationsError boom = new PersistenceOperationsError("database unavailable");
         doThrow(boom).when(itemOps).saveItem(any());
         runLockAwareTransactionWithResult(txOps);
@@ -149,7 +169,7 @@ class TakeUseCaseTest {
                 .anchored(true)
                 .version(1)
                 .build();
-        when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(chest);
+        when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(pileOf(chest));
 
         useCase.playerTakesTarget("chest");
 
@@ -215,6 +235,18 @@ class TakeUseCaseTest {
                 .build();
     }
 
+    private static Item groundCoin(String id) {
+        return Item.builder()
+                .id(ItemId.of(id))
+                .location(new Location.OnGround(HERE))
+                .shortDescription("A copper coin.")
+                .fullDescription("A single dull copper coin.")
+                .kindRef("itm3")
+                .countable(true)
+                .version(1)
+                .build();
+    }
+
     private static Scene scn1() {
         return Scene.builder()
                 .id(HERE)
@@ -223,5 +255,9 @@ class TakeUseCaseTest {
                 .fullDescription("The gate's iron hinges have long since rusted shut.")
                 .exits(List.of())
                 .build();
+    }
+
+    private static ItemPile pileOf(Item item) {
+        return ItemPile.pilesOf(List.of(item)).get(0);
     }
 }

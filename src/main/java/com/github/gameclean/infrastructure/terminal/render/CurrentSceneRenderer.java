@@ -1,6 +1,6 @@
 package com.github.gameclean.infrastructure.terminal.render;
 
-import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.npc.Npc;
 import com.github.gameclean.core.model.scene.Exit;
 import com.github.gameclean.core.model.scene.Scene;
@@ -43,7 +43,7 @@ public class CurrentSceneRenderer {
      * Renders a scene: its name, full description, the sorted list of exit names, then — when any are present —
      * the items on the ground and the NPCs standing here, each on its own line by short description.
      */
-    public void renderScene(Scene scene, List<Item> itemsOnGround, List<Npc> npcsPresent) {
+    public void renderScene(Scene scene, List<ItemPile> itemsOnGround, List<Npc> npcsPresent) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.YELLOW).bold())
                 .append(scene.getName())
@@ -61,11 +61,12 @@ public class CurrentSceneRenderer {
     }
 
     /**
-     * Appends the items on the ground, each on its own line, sorted by short description for a stable
-     * display order (the persisted collection is unordered, and several instances may share a description).
-     * Nothing is appended when the ground is empty — the line appears only when there is something to see.
+     * Appends the items on the ground, one line per pile (a countable kind's count follows its description),
+     * sorted for a stable display order (the persisted collection is unordered, and several items may share a
+     * description). Nothing is appended when the ground is empty — the line appears only when there is
+     * something to see.
      */
-    private static void appendItemsOnGround(AttributedStringBuilder sb, List<Item> itemsOnGround) {
+    private static void appendItemsOnGround(AttributedStringBuilder sb, List<ItemPile> itemsOnGround) {
         if (itemsOnGround.isEmpty()) {
             return;
         }
@@ -74,9 +75,9 @@ public class CurrentSceneRenderer {
                 .append("On the ground:")
                 .style(AttributedStyle.DEFAULT);
         itemsOnGround.stream()
-                .map(Item::getShortDescription)
+                .map(ItemRenderer::pileLine)
                 .sorted(Comparator.naturalOrder())
-                .forEach(description -> sb.append(System.lineSeparator()).append("  ").append(description));
+                .forEach(line -> sb.append(System.lineSeparator()).append("  ").append(line));
     }
 
     /**

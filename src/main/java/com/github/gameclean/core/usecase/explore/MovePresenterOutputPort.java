@@ -1,6 +1,7 @@
 package com.github.gameclean.core.usecase.explore;
 
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.npc.Npc;
 import com.github.gameclean.core.model.scene.Exit;
 import com.github.gameclean.core.model.scene.Scene;
@@ -28,11 +29,11 @@ public interface MovePresenterOutputPort extends ErrorHandlingPresenterOutputPor
 
     /**
      * Happy path: the move has committed; render the scene the player has just entered together with the
-     * items lying on its ground and the NPCs standing in it — each empty if none. {@code openedWith} is the
-     * carried item that let the player through a locked exit, empty when the exit was open: passing with a key
-     * is the same outcome as passing an open exit, carrying one more datum.
+     * items lying on its ground, grouped into piles, and the NPCs standing in it — each empty if none.
+     * {@code openedWith} is the carried item that let the player through a locked exit, empty when the exit was
+     * open: passing with a key is the same outcome as passing an open exit, carrying one more datum.
      */
-    void presentSceneEntered(Scene scene, List<Item> itemsOnGround, List<Npc> npcsPresent,
+    void presentSceneEntered(Scene scene, List<ItemPile> itemsOnGround, List<Npc> npcsPresent,
                              Optional<Item> openedWith);
 
     /** No exit of the given name leaves the player's current scene. */

@@ -1,6 +1,7 @@
 package com.github.gameclean.core.usecase.inventory;
 
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.model.scene.SceneId;
 import com.github.gameclean.core.port.SubcaseAlreadyPresented;
@@ -43,6 +44,10 @@ import java.util.List;
  * read-side {@code presentTargetNoLongerAvailable}. Both presentations use values resolved before the block
  * ({@code taken}, the item's id); the block contributes only which of the two fates occurred.
  *
+ * <p><b>A pile hands over one item.</b> {@code select} resolves an {@link ItemPile} — the coins of a countable
+ * kind are one candidate — and the take receives the first of its members, so "take coin" over three coins
+ * takes one coin. Any member would do: countable items are interchangeable.
+ *
  * <p>On every path exactly one {@code present*} is reached: a subcase presents its own outcome and throws
  * {@link SubcaseAlreadyPresented} (swallowed here as a no-op); past the block the {@code if}/{@code else} on
  * the attempt presents the take or the lost race, never both and never neither; the outermost {@code catch}
@@ -55,7 +60,7 @@ public class TakeUseCase implements TakeInputPort {
 
     TakePresenterOutputPort presenter;
     OrientPlayerSubcaseInputPort orientPlayerSubcase;
-    SelectTargetSubcaseInputPort<SceneId, Item> selectTargetSubcase;
+    SelectTargetSubcaseInputPort<SceneId, ItemPile> selectTargetSubcase;
     ItemRepositoryOperationsOutputPort itemOps;
     TransactionOperationsOutputPort txOps;
 
@@ -63,8 +68,8 @@ public class TakeUseCase implements TakeInputPort {
     public void playerTakesTarget(String target) {
         try {
             OrientPlayerResult bearings = orientPlayerSubcase.playerGetsBearings();
-            Item item = selectTargetSubcase.playerDesignatesTarget(target, bearings.getScene().getId());
-            takeResolvedItem(bearings.getPlayer().getId(), item);
+            ItemPile pile = selectTargetSubcase.playerDesignatesTarget(target, bearings.getScene().getId());
+            takeResolvedItem(bearings.getPlayer().getId(), pile.pick(1).get(0));
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {
@@ -76,9 +81,9 @@ public class TakeUseCase implements TakeInputPort {
     public void playerTakesChosenCandidate(int ordinal, List<String> offeredCandidateTokens) {
         try {
             OrientPlayerResult bearings = orientPlayerSubcase.playerGetsBearings();
-            Item item = selectTargetSubcase.playerDesignatesChosenCandidate(
+            ItemPile pile = selectTargetSubcase.playerDesignatesChosenCandidate(
                     ordinal, offeredCandidateTokens, bearings.getScene().getId());
-            takeResolvedItem(bearings.getPlayer().getId(), item);
+            takeResolvedItem(bearings.getPlayer().getId(), pile.pick(1).get(0));
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {

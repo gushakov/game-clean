@@ -238,6 +238,27 @@ class ItemRoundTripIT extends AbstractPostgresIT {
     }
 
     @Test
+    void the_kind_handle_and_countable_flag_round_trip_and_their_absence_reads_back_as_absent() {
+        SpringItemRepositoryAdapter adapter = new SpringItemRepositoryAdapter(repository, mapper);
+        adapter.saveItem(Item.builder()
+                .id(ItemId.of("itmC0inAaaa"))
+                .location(new Location.OnGround(HERE))
+                .shortDescription("A copper coin.")
+                .fullDescription("A single dull copper coin.")
+                .currency(true)
+                .kindRef("itm3")
+                .countable(true)
+                .build());
+        adapter.saveItem(groundItem("itm1", "A rusty dagger."));
+
+        // The V21 columns carry both facts: a countable coin reads back with its kind, an item saved without
+        // them (as every row older than the columns is) reads back kindless and not countable.
+        assertThat(adapter.findItemsInScene(HERE))
+                .extracting(item -> item.getId().asString(), Item::getKindRef, Item::isCountable)
+                .containsExactlyInAnyOrder(tuple("itmC0inAaaa", "itm3", true), tuple("itm1", null, false));
+    }
+
+    @Test
     void deleteItem_removes_the_row_a_paid_coin_leaves_no_trace() {
         SpringItemRepositoryAdapter adapter = new SpringItemRepositoryAdapter(repository, mapper);
         adapter.saveItem(groundItem("itm1", "A rusty dagger."));

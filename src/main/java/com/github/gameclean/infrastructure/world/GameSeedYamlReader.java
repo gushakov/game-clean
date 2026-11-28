@@ -128,6 +128,8 @@ public class GameSeedYamlReader {
                 asOptionalBoolean(node.get("portable")),
                 parseContains(node.get("contains")),
                 spawn,
+                // An unauthored countable flag is authored absence: instances stay individual items (asBoolean).
+                asBoolean(node.get("countable")),
                 // The lock handle stays null when unauthored (the item opens nothing — authored absence).
                 asString(node.get("opens")),
                 // An unauthored currency flag is authored absence: an item is ordinary property (asBoolean).

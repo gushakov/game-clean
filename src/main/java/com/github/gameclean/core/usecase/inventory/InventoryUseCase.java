@@ -1,5 +1,6 @@
 package com.github.gameclean.core.usecase.inventory;
 
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.Player;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.port.persistence.ItemRepositoryOperationsOutputPort;
@@ -51,7 +52,7 @@ public class InventoryUseCase implements InventoryInputPort {
                 return;
             }
 
-            presenter.presentCarriedItems(itemOps.findItemsHeldBy(player.get().getId()));
+            presenter.presentCarriedItems(ItemPile.pilesOf(itemOps.findItemsHeldBy(player.get().getId())));
 
         } catch (Exception e) {
             presenter.presentError(e);

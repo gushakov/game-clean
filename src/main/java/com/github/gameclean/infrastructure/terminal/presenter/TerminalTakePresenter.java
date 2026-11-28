@@ -2,6 +2,7 @@ package com.github.gameclean.infrastructure.terminal.presenter;
 
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.model.scene.SceneId;
 import com.github.gameclean.core.usecase.inventory.TakePresenterOutputPort;
@@ -38,7 +39,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class TerminalTakePresenter
-        implements OrientPlayerPresenterOutputPort, SelectTargetPresenterOutputPort<Item>, TakePresenterOutputPort {
+        implements OrientPlayerPresenterOutputPort, SelectTargetPresenterOutputPort<ItemPile>, TakePresenterOutputPort {
 
     OrientRenderer orientRenderer;
     ItemRenderer itemRenderer;
@@ -66,16 +67,16 @@ public class TerminalTakePresenter
     }
 
     @Override
-    public void presentAmbiguousTarget(String target, List<Item> candidates) {
+    public void presentAmbiguousTarget(String target, List<ItemPile> candidates) {
         // Decide the menu order once, here — the visible menu and the remembered offer are produced from it.
-        List<Item> ordered = candidates.stream()
-                .sorted(Comparator.comparing(Item::getShortDescription)
-                        .thenComparing(item -> item.getId().asString()))
+        List<ItemPile> ordered = candidates.stream()
+                .sorted(Comparator.comparing((ItemPile pile) -> pile.representative().getShortDescription())
+                        .thenComparing(ItemPile::idToken))
                 .toList();
         itemRenderer.renderAmbiguousTarget(target, ordered);
         // Flatten identities to tokens on this driven side; tag the offer TAKE so a later bare number takes.
         affordanceContext.offer(AffordanceKind.TAKE,
-                ordered.stream().map(item -> item.getId().asString()).toList());
+                ordered.stream().map(ItemPile::idToken).toList());
     }
 
     @Override

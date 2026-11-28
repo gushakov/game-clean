@@ -1,5 +1,6 @@
 package com.github.gameclean.core.usecase.explore;
 
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.scene.Scene;
 import com.github.gameclean.core.port.SubcaseAlreadyPresented;
 import com.github.gameclean.core.port.persistence.ItemRepositoryOperationsOutputPort;
@@ -45,7 +46,7 @@ public class LookUseCase implements LookInputPort {
             OrientPlayerResult playerInScene = orientPlayerSubcase.playerGetsBearings();
             Scene scene = playerInScene.getScene();
             presenter.presentScene(scene,
-                    itemOps.findItemsInScene(scene.getId()), npcOps.findNpcsInScene(scene.getId()));
+                    ItemPile.pilesOf(itemOps.findItemsInScene(scene.getId())), npcOps.findNpcsInScene(scene.getId()));
 
         } catch (SubcaseAlreadyPresented e) {
             // The orient subcase already presented its outcome (missing player or dangling scene); no-op.

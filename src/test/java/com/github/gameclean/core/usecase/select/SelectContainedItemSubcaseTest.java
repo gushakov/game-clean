@@ -3,6 +3,7 @@ package com.github.gameclean.core.usecase.select;
 import com.github.gameclean.core.model.InvalidDomainObjectError;
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.port.SubcaseAlreadyPresented;
 import com.github.gameclean.core.port.persistence.ItemRepositoryOperationsOutputPort;
@@ -33,7 +34,7 @@ class SelectContainedItemSubcaseTest {
     private static final ItemId CHEST = ItemId.of("itmChs7Tz4k");
 
     @Mock
-    private SelectTargetPresenterOutputPort<Item> presenter;
+    private SelectTargetPresenterOutputPort<ItemPile> presenter;
     @Mock
     private ItemRepositoryOperationsOutputPort itemOps;
 
@@ -48,9 +49,9 @@ class SelectContainedItemSubcaseTest {
         when(itemOps.findItemsInside(CORPSE)).thenReturn(List.of(inside(CORPSE, "itmKnf2bQ9Z", "A gutting-knife.")));
         when(itemOps.findItemsInside(CHEST)).thenReturn(List.of(ring));
 
-        Item resolved = subcase.playerDesignatesTarget("ring", List.of(CORPSE, CHEST));
+        ItemPile resolved = subcase.playerDesignatesTarget("ring", List.of(CORPSE, CHEST));
 
-        assertThat(resolved).isEqualTo(ring);
+        assertThat(resolved.getMembers()).containsExactly(ring);
         verifyNoInteractions(presenter);
     }
 
@@ -75,9 +76,9 @@ class SelectContainedItemSubcaseTest {
         assertThatThrownBy(() -> subcase.playerDesignatesTarget("ring", List.of(CORPSE, CHEST)))
                 .isInstanceOf(SubcaseAlreadyPresented.class);
 
-        ArgumentCaptor<List<Item>> captor = captor();
+        ArgumentCaptor<List<ItemPile>> captor = captor();
         verify(presenter).presentAmbiguousTarget(eq("ring"), captor.capture());
-        assertThat(captor.getValue()).containsExactlyInAnyOrder(corpseRing, chestRing);
+        assertThat(captor.getValue()).extracting(ItemPile::representative).containsExactlyInAnyOrder(corpseRing, chestRing);
     }
 
     // --- playerDesignatesChosenCandidate (designation by choosing from the offer) -------------------
@@ -88,10 +89,10 @@ class SelectContainedItemSubcaseTest {
         when(itemOps.findItemsInside(CORPSE)).thenReturn(List.of());
         when(itemOps.findItemsInside(CHEST)).thenReturn(List.of(ring));
 
-        Item resolved = subcase.playerDesignatesChosenCandidate(
+        ItemPile resolved = subcase.playerDesignatesChosenCandidate(
                 2, List.of("itmRng4Xw7K", "itmRng9Pp3a"), List.of(CORPSE, CHEST));
 
-        assertThat(resolved).isEqualTo(ring);
+        assertThat(resolved.getMembers()).containsExactly(ring);
         verifyNoInteractions(presenter);
     }
 
@@ -135,7 +136,7 @@ class SelectContainedItemSubcaseTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static ArgumentCaptor<List<Item>> captor() {
+    private static ArgumentCaptor<List<ItemPile>> captor() {
         return ArgumentCaptor.forClass(List.class);
     }
 }

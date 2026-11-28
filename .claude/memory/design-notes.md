@@ -385,6 +385,23 @@ FACTORY — policy and assembly fuse when rule and recipe share an owner; always
 the factory of invariant duty and a domain entropy capability relieves it of identity acquisition, the two
 burdens that historically dragged factories out of the model.*)
 
+**Countable items are a derived pile, not a stored quantity (#124).** `[thread #1]` `[thread #3]` "Three
+coins" could be one row with `quantity = 3` or three rows grouped at read time. The quantity column looks
+cheaper and is not. It turns every partial take into a split (decrement one row, insert another) and every
+drop onto an existing pile into a merge, a write shape with no precedent here and a merge that needs a detector
+of its own (two drops racing to merge into one ground row). It makes every taker of any coin contend on one
+version, a false contention: two players taking different coins would collide. And it would rewrite the
+purchase, which pays by version-checked deletion of coin rows, the coin being its own double-spend detector
+(§5). Keeping each coin its own aggregate leaves all three facts as they were: `ItemPile.pilesOf` groups at
+read time, nothing ever writes a pile, and a take of N coins is N ordinary versioned saves. What makes a kind
+countable is fungibility, not sameness of description: its instances carry no individuating state, so the
+system may hand over any N (the first by id, the purchase precedent). Two identical daggers stay two lines,
+because nothing says a dagger is interchangeable. The invariant joins currency's at the gate: a countable item
+names its kind and is never a container, since a pile of purses would hide what each holds. (Promotion
+candidate, flagged not promoted: *when instances are interchangeable, model the aggregate as one instance and
+derive the group at read time; a stored quantity buys a split/merge write shape and false contention, and
+gives up the per-instance detectors the rest of the model already relies on.*)
+
 ## 3. Boundary currency: invalid-capable carrier in, valid model out
 
 This is the sharpest boundary lesson the project has produced so far, and it touches
@@ -1518,6 +1535,24 @@ already traded in raw string tokens, the "primitives inward" decision (§4 above
 each fact the skeleton used to know statically becomes either a capability interface method (asked of an
 instance) or an additional hook (needed before instances exist); an eager validity gate that must fire before
 provisioning is necessarily a hook, and its natural home is the concrete that binds the type.*)
+
+**A candidate need not be an aggregate: the pile is what the player designates (#124).** `[thread #1]`
+`[thread #4]` Before countable items, `take coin` over three coins presented a menu of three identical lines,
+an ambiguity the player could not resolve by meaning anything. The fix was not in the dialogue but in its
+candidate type: the three item select concretes bind `T = ItemPile`, so one countable kind is one candidate and
+the skeleton's 0/1/N branch sees a single match. The `<C, T>` generalization paid a fourth time with no change
+to the skeleton, the terminal or the select presenter port's shape, only its binding. Three points follow.
+*The parent receives a group and hands over one*: take, drop and take-from call `pick(1)`, examine describes
+`representative()`, and each keeps its own `Item`-typed outcomes, because what is taken or dropped is still one
+aggregate. *The remembered token names the kind*, `kind:<handle>`, so a menu pick re-validates fungibly: any coin
+of the kind still lying here answers for the pile, which is exactly the meaning of a countable kind. A pile of
+one non-countable item keeps the item id as its token, so plain menus read as before. *The token needs a
+discriminator*, because an authored handle (`itm3`) is itself a well-formed `ItemId`: without the `kind:`
+prefix the shape gate could not tell a kind token from an item token, and the two would collide on the very
+handle that names the kind. (Promotion candidate, flagged not promoted: *the select candidate is what the player
+can mean, not necessarily an aggregate; a derived group can be the candidate while the parent still writes
+aggregates, and a token over a second identity space needs a discriminator whenever the two spaces can spell the
+same string.*)
 
 **`take` is the select subcase's first *writing* consumer — orchestration + a write tail, and no construction
 checkpoint.** `[thread #4]` `take` is `examine`'s twin with a write: the *same* two interactions
@@ -3185,6 +3220,17 @@ nothing is looked up by it). The named trigger to watch (§2 emergence): a respa
 `itm1` every N ticks") or stacked inventory ("3× `itm1`") would make the *template* a referenced, persistent
 thing — *then* it earns an `ItemKindId`, the authored handle graduates into that id, and the use-case wrapper
 dissolves. Until a domain reference exists, promoting would invent an identity on speculation.
+
+**The stacking trigger fired, and the prediction was half right (#124).** Stacked inventory arrived, and it did
+make the kind *referenced*: every item now carries its kind as `kindRef`, persisted, and countable items are
+grouped by it. It did not make the template *persistent* or *looked up*: nothing resolves a kind to a template,
+and grouping needs only equality between two handles. So the handle entered the model as a plain opaque
+`String` (the `corpseRef` / `opens` precedent), not as an `ItemKindId`. The VO would buy nothing equality does
+not already give, and consistency points the same way: `Offer.itemRef`, which names the same kind of handle and
+*is* resolved (by the ware port, at purchase time), is a `String` too, so an `ItemKindId` would have to retype it
+in the same breath. The lesson for the trigger list: "referenced" and "persistent, looked up" are two thresholds,
+not one. A reference which is only compared stays a handle; the identity earns its VO when the domain resolves
+through it. `AuthoredItem` stays in the use case, for the reason above.
 
 **Batch over per-attempt — why the seam is the whole kind, not a single roll.** A per-attempt
 `spawn(id, hitRoll, sceneRoll)` was the tempting shape, but it keeps `maxTries` in a use-case loop
