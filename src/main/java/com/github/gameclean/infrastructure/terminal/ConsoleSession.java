@@ -187,10 +187,10 @@ public class ConsoleSession {
             switch (command) {
                 case LookCommand ignored -> lookAround();
                 case ExamineCommand examine -> examineTarget(examine.getTarget());
-                case TakeCommand take -> takeTarget(take.getTarget());
+                case TakeCommand take -> takeTarget(take.getTarget(), take.getQuantity());
                 case TakeFromCommand takeFrom ->
                         takeTargetFrom(takeFrom.getItemTarget(), takeFrom.getContainerTarget());
-                case DropCommand drop -> dropTarget(drop.getTarget());
+                case DropCommand drop -> dropTarget(drop.getTarget(), drop.getQuantity());
                 case HitCommand hit -> hitTarget(hit.getTarget());
                 case TalkCommand talk -> talkTo(talk.getTarget());
                 case BuyCommand buy -> buyTarget(buy.getTarget());
@@ -229,11 +229,14 @@ public class ConsoleSession {
         examineUseCase.playerExaminesTarget(target);
     }
 
-    private void takeTarget(String target) {
+    private void takeTarget(String target, int quantity) {
         // Same idiom as examine: a fresh prototype use case per interaction. An ambiguous target makes the use
         // case present a menu and arm the AffordanceContext (kind TAKE), so the next bare number resumes taking.
+        // The typed quantity is remembered first, unconditionally, so a menu the take offers carries it to the
+        // pick: an echo of the player's input written before the call, never a reading of what the call did.
+        affordanceContext.rememberTypedQuantity(quantity);
         TakeInputPort takeUseCase = applicationContext.getBean(TakeInputPort.class);
-        takeUseCase.playerTakesTarget(target);
+        takeUseCase.playerTakesTarget(target, quantity);
     }
 
     private void takeTargetFrom(String itemTarget, String containerTarget) {
@@ -244,11 +247,13 @@ public class ConsoleSession {
         takeFromUseCase.playerTakesTargetFrom(itemTarget, containerTarget);
     }
 
-    private void dropTarget(String target) {
+    private void dropTarget(String target, int quantity) {
         // Same idiom as take: a fresh prototype use case per interaction. An ambiguous target makes the use
-        // case present a menu and arm the AffordanceContext (kind DROP), so the next bare number resumes dropping.
+        // case present a menu and arm the AffordanceContext (kind DROP), so the next bare number resumes dropping,
+        // and the typed quantity is remembered first, as for take.
+        affordanceContext.rememberTypedQuantity(quantity);
         DropInputPort dropUseCase = applicationContext.getBean(DropInputPort.class);
-        dropUseCase.playerDropsTarget(target);
+        dropUseCase.playerDropsTarget(target, quantity);
     }
 
     private void hitTarget(String target) {

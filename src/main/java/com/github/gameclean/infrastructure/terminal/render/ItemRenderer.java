@@ -112,12 +112,28 @@ public class ItemRenderer {
         console.printError("You are no longer carrying that.");
     }
 
-    /** Confirmation that the player has taken an item into their keeping. */
-    public void renderItemTaken(Item item) {
+    /**
+     * Confirmation that the player has taken items into their keeping: one item by its short description, several
+     * (always of one countable kind) as a count — "You take 3 copper coins."
+     */
+    public void renderItemsTaken(List<Item> items) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.GREEN))
-                .append("You take %s".formatted(item.getShortDescription()));
+                .append(items.size() == 1
+                        ? "You take %s".formatted(items.getFirst().getShortDescription())
+                        : "You take %s.".formatted(counted(items)));
         console.write(sb);
+    }
+
+    /** The take was refused: the pile on the ground holds fewer than the player asked for — "There are only 3 copper coins here." */
+    public void renderNotThatManyHere(ItemPile pile) {
+        console.printError("There %s only %s here.".formatted(
+                pile.size() == 1 ? "is" : "are", countedPile(pile)));
+    }
+
+    /** The drop was refused: the player carries fewer than they asked to drop — "You are carrying only 3 copper coins." */
+    public void renderNotThatManyCarried(ItemPile pile) {
+        console.printError("You are carrying only %s.".formatted(countedPile(pile)));
     }
 
     /**
@@ -171,12 +187,27 @@ public class ItemRenderer {
         console.printError("You cannot carry that — it will not budge.");
     }
 
-    /** Confirmation that the player has put an item down in the current scene. */
-    public void renderItemDropped(Item item) {
+    /**
+     * Confirmation that the player has put items down in the current scene: one item by its short description,
+     * several (always of one countable kind) as a count — "You drop 2 copper coins."
+     */
+    public void renderItemsDropped(List<Item> items) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.GREEN))
-                .append("You drop %s".formatted(item.getShortDescription()));
+                .append(items.size() == 1
+                        ? "You drop %s".formatted(items.getFirst().getShortDescription())
+                        : "You drop %s.".formatted(counted(items)));
         console.write(sb);
+    }
+
+    /** Several items of one kind worded as a count of the first one's description: "3 copper coins". */
+    private static String counted(List<Item> items) {
+        return English.quantity(items.size(), English.nounPhrase(items.getFirst().getShortDescription()));
+    }
+
+    /** A pile worded as a count of its description: "3 copper coins", "1 rusty dagger". */
+    private static String countedPile(ItemPile pile) {
+        return English.quantity(pile.size(), English.nounPhrase(pile.representative().getShortDescription()));
     }
 
     /**

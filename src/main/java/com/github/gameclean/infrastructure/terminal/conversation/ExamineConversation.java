@@ -23,7 +23,7 @@ public class ExamineConversation extends AbstractSelectionConversation {
     }
 
     @Override
-    protected void resumeWith(int ordinal, List<String> offer) {
+    protected void resumeWith(int ordinal, List<String> offer, int quantity) {
         // Fresh prototype per resume (like ConsoleSession's other pulls); the use case presents every outcome.
         applicationContext.getBean(ExamineInputPort.class).playerExaminesChosenCandidate(ordinal, offer);
     }

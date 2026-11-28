@@ -1953,6 +1953,16 @@ its own; coins as items brought theirs. The write set is single-writer by reach 
 held item), so Buy uses the plain block, and a test pins that a lock loss reaches `presentError` as itself:
 the `drop` pin again.
 
+**Taking N is one block of N detectors, all or nothing (#124).** `[thread #3]` `take 3 coins` writes three
+coin rows, each with its own version, inside the one lock-aware block. A race lost on any of them rolls back all
+three, and the player is told the take got away, never that two of three arrived: a partial take would be an
+outcome the player did not ask for and the shortfall rule refuses up front ("There are only 2 here", never
+take-what-is-there). The block can return only one loss value, so the presented id is the pile's
+representative, not necessarily the coin that lost — the stated one-loss-per-block limit, which no
+consumer has needed to lift. `drop N` keeps the plain block: N single-writer saves are as unreachable a race as
+one, and the propagation pin was extended to N. The shortfall itself needed no detector: it is read off the
+pile before the block, and a concurrent take that shrinks the pile afterwards surfaces as the versioned loss.
+
 **`Npc` takes the contrast one step further — single-writer with *no version at all*.** `[thread #3]`
 Autonomous NPC movement writes NPCs, and today the movement ticker is their *only* writer, so `AnimateNpcs`
 uses the **plain** `doInTransaction` (like `drop`) — but `Npc` also carries **no** `@Version`, where `drop`'s
@@ -2719,6 +2729,30 @@ not promoted: *an affordance payload may grow arbitrarily rich without business 
 its content is computed by the core and transcribed by presenters, the adapter only shape-matches and routes,
 every element passes the second-adapter test, and policy rides the payload while the machinery stays generic
 over conversations.*)
+
+**Amendment — the one field the core did not compute: a modifier the player typed (#124).** `[thread #2]`
+`[thread #4]` `take 2 coin` with copper and silver coins on the ground offers a menu, and the pick must still
+mean "two". The paragraph above says the payload is computed inward and transcribed outward by presenters, and
+the count fails both halves. The core never computed it: the player typed it. And no presenter that arms the
+menu ever sees it: the menu is presented by the shared `select` subcase, generic over six consumers, which
+never receives a count. Three ways were weighed. Threading the count through `select` (input port and
+`presentAmbiguousTarget`) would force a value on a generic port that only two of its consumers use. Letting a
+menu pick take one would lose the player's quantity silently. The chosen way is an **input-side echo**:
+`ConsoleSession` writes the typed count to a slot on `AffordanceContext` *every time* it dispatches a counted
+designation, *before* the call, and `offer` copies it into the `SelectionAffordance` the presenter arms.
+`clear()`, which the dispatcher already calls before every dispatch, resets it to 1, so a count never outlives
+its line. Two properties keep this from becoming a controller decision. The write is unconditional and
+precedes the call, so the controller never reads what the use case did (no branching on a result, unlike a
+"stamp the menu if one was armed" variant, which was rejected for exactly that). And the value is relayed,
+never evaluated: the resumed interaction asks the live pile whether it holds that many. The second-adapter test
+passes: a web form keeps a field's typed value across a re-render. So the rule above is refined, not broken:
+*presenters arm only what the core computed; a modifier the player typed with a designation is echoed by the
+input side, written unconditionally at dispatch and read only to relay.* The same line of reasoning placed
+inflection in the parser: with a count above 1, the last word of the target loses one trailing `s`, the
+article-stripping precedent (§13), because "coins" is grammar around the designation "coin" that the domain's
+substring match should never have to know. (Promotion candidate, flagged not promoted: *a continuation buffer
+may carry player input alongside core-computed data iff the driving side writes it unconditionally before the
+call and nothing on the driving side reads it to decide.*)
 
 **Conversation identity: the subject aggregate's id — minted by the domain, relayed by the mode, never spoken
 by the player.** `[thread #1]` `[thread #3]` `[thread #4]` Two same-kind conversations pending at once

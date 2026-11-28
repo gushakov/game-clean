@@ -28,7 +28,7 @@ import java.util.List;
  * rather than extending a base presenter.
  *
  * <p>It differs from the take presenter on three axes: its terminal outcome is the drop confirmation
- * ({@link #presentItemDropped}); it arms the {@link AffordanceContext} with {@link AffordanceKind#DROP} so a
+ * ({@link #presentItemsDropped}); it arms the {@link AffordanceContext} with {@link AffordanceKind#DROP} so a
  * subsequent bare number resumes <em>dropping</em>; and it renders the provenance-neutral select outcomes in
  * their <b>carry-flavored</b> English ("you are not carrying anything like that", "you are no longer carrying
  * that") — the same port methods the ground-sourced consumers render with "here" phrasing. The disambiguation
@@ -48,8 +48,13 @@ public class TerminalDropPresenter
     AffordanceContext affordanceContext;
 
     @Override
-    public void presentItemDropped(Item item) {
-        itemRenderer.renderItemDropped(item);
+    public void presentItemsDropped(List<Item> items) {
+        itemRenderer.renderItemsDropped(items);
+    }
+
+    @Override
+    public void presentNotThatMany(ItemPile pile, int requested) {
+        itemRenderer.renderNotThatManyCarried(pile);
     }
 
     @Override

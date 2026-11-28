@@ -15,7 +15,7 @@ import java.util.List;
  * Template-Method base for the selection conversations: it factors the part every numbered-menu dialogue shares
  * — casting the answer {@link Command} to a {@link SelectCommand} and extracting its ordinal — leaving each
  * concrete to supply only its {@link #kind()} and which completion interaction the ordinal drives
- * ({@link #resumeWith(int, List)}). It mirrors {@code AbstractSelectTargetSubcase} (the core-side Template
+ * ({@link #resumeWith(int, List, int)}). It mirrors {@code AbstractSelectTargetSubcase} (the core-side Template
  * Method) and, like it, emerges at the <em>second</em> instance — {@code examine} (first) and {@code take}
  * (second) both continue on a bare number, so the shared cast earns its base now.
  *
@@ -36,15 +36,17 @@ public abstract class AbstractSelectionConversation implements Conversation {
         // A selection conversation is only armed by a SelectionAffordance, so the narrowing is total — a wrong
         // family here would be a wiring fault, exactly like the SelectCommand cast above.
         SelectionAffordance selection = (SelectionAffordance) affordance;
-        resumeWith(ordinal, selection.getTokens());
+        resumeWith(ordinal, selection.getTokens(), selection.getQuantity());
     }
 
     /**
      * Drives this conversation's completion interaction with the player's pick and the remembered offer — the
      * one point of variation between selection conversations.
      *
-     * @param ordinal the 1-based menu number the player picked
-     * @param offer   the candidate tokens last offered, in display order (handed in as a value)
+     * @param ordinal  the 1-based menu number the player picked
+     * @param offer    the candidate tokens last offered, in display order (handed in as a value)
+     * @param quantity the quantity the player typed with the designation the menu continues (1 when none); relayed
+     *                 by the conversations whose interaction counts ({@code take}, {@code drop}), ignored by the rest
      */
-    protected abstract void resumeWith(int ordinal, List<String> offer);
+    protected abstract void resumeWith(int ordinal, List<String> offer, int quantity);
 }
