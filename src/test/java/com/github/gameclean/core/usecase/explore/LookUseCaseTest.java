@@ -2,6 +2,7 @@ package com.github.gameclean.core.usecase.explore;
 
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.npc.Npc;
 import com.github.gameclean.core.model.npc.NpcId;
@@ -19,13 +20,16 @@ import com.github.gameclean.core.usecase.orient.OrientPlayerResult;
 import com.github.gameclean.core.usecase.orient.OrientPlayerSubcaseInputPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -64,8 +68,27 @@ class LookUseCaseTest {
 
         useCase.playerLooksAround();
 
-        verify(presenter).presentScene(oldGate, itemsOnGround, npcsPresent);
+        verify(presenter).presentScene(oldGate, ItemPile.pilesOf(itemsOnGround), npcsPresent);
         verifyNoMoreInteractions(presenter);
+    }
+
+    @Test
+    void presentsTheCoinsOfACountableKindAsOnePile() {
+        Scene oldGate = scene("scn1");
+        Item firstCoin = coin("itmC0inAaaa");
+        Item secondCoin = coin("itmC0inBbbb");
+        Item dagger = item("itm1", "scn1", "A rusty dagger.");
+        when(orientPlayerSubcase.playerGetsBearings())
+                .thenReturn(new OrientPlayerResult(player("plr1", "scn1"), oldGate));
+        when(itemOps.findItemsInScene(SceneId.of("scn1"))).thenReturn(List.of(firstCoin, dagger, secondCoin));
+        when(npcOps.findNpcsInScene(SceneId.of("scn1"))).thenReturn(List.of());
+
+        useCase.playerLooksAround();
+
+        ArgumentCaptor<List<ItemPile>> piles = pilesCaptor();
+        verify(presenter).presentScene(eq(oldGate), piles.capture(), eq(List.of()));
+        assertThat(piles.getValue()).extracting(ItemPile::getMembers)
+                .containsExactly(List.of(firstCoin, secondCoin), List.of(dagger));
     }
 
     @Test
@@ -112,6 +135,22 @@ class LookUseCaseTest {
                 .shortDescription(shortDescription)
                 .fullDescription("A longer description of the item.")
                 .build();
+    }
+
+    private static Item coin(String id) {
+        return Item.builder()
+                .id(ItemId.of(id))
+                .location(new Location.OnGround(SceneId.of("scn1")))
+                .shortDescription("A copper coin.")
+                .fullDescription("A single dull copper coin.")
+                .kindRef("itm3")
+                .countable(true)
+                .build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ArgumentCaptor<List<ItemPile>> pilesCaptor() {
+        return ArgumentCaptor.forClass(List.class);
     }
 
     private static Npc npc(String id, String scene) {

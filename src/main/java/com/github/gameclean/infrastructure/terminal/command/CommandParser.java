@@ -1,6 +1,7 @@
 package com.github.gameclean.infrastructure.terminal.command;
 
 import lombok.AccessLevel;
+import lombok.Value;
 import lombok.experimental.FieldDefaults;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,9 @@ import java.util.*;
  *   <li><b>The remainder as one argument.</b> {@code look <words>} / {@code examine <words>} take the whole
  *       remainder of the line as a single target ("rusty sword"), since a thing's description can be
  *       multi-word — unlike {@code move <exit>}, whose single token is an exit name.</li>
+ *   <li><b>A leading quantity.</b> {@code take 3 coins} / {@code drop 2 coins}: a positive integer followed by more
+ *       words is how many the player asked for, and the plural ending of the last word is dropped so the target
+ *       still matches a singular description (see {@link #quantified}).</li>
  * </ul>
  *
  * <p>A line that is a single positive integer is a {@link SelectCommand} (a menu pick) regardless of the verb
@@ -53,9 +57,10 @@ public class CommandParser {
         // with a 'from', an item out of a container: two intents sharing a verb, split by token shape.
         register("take", CommandParser::takeCommand);
         register("get", CommandParser::takeCommand);
-        // 'drop'/'put' take the described target as the line remainder (multi-word), like 'take'.
-        register("drop", args -> args.isEmpty() ? null : new DropCommand(joinRemainder(args)));
-        register("put", args -> args.isEmpty() ? null : new DropCommand(joinRemainder(args)));
+        // 'drop'/'put' take the described target as the line remainder (multi-word), like 'take', with the same
+        // optional leading quantity.
+        register("drop", CommandParser::dropCommand);
+        register("put", CommandParser::dropCommand);
         // 'hit' is two intents sharing a verb, split by token shape (parsing is this adapter's job): bare
         // 'hit' and the idiomatic 'hit me' are blackjack card talk; any other remainder designates an NPC
         // to strike, multi-word like 'take'.
@@ -136,10 +141,21 @@ public class CommandParser {
      * half a command and fits neither form (unknown). The split is purely lexical — a ground item whose own
      * description contains the word would be read as a take-from; none is authored, and the grammar stays a
      * {@code verb [words]} one.
+     *
+     * <p>A leading quantity ({@code take 3 coins}) makes a counted ground take. With a {@code from} as well it
+     * fits neither form: taking a number of things out of a container is not offered yet, and dropping the count
+     * silently would take fewer than the player asked for.
      */
     private static Command takeCommand(List<String> args) {
         if (args.isEmpty()) {
             return null;
+        }
+        if (hasLeadingQuantity(args)) {
+            Quantified quantified = quantified(args);
+            if (quantified == null || containsFrom(quantified.getWords())) {
+                return null;
+            }
+            return new TakeCommand(joinRemainder(quantified.getWords()), quantified.getQuantity());
         }
         int from = -1;
         for (int i = 0; i < args.size(); i++) {
@@ -155,6 +171,66 @@ public class CommandParser {
         }
         return new TakeFromCommand(
                 joinRemainder(args.subList(0, from)), joinRemainder(args.subList(from + 1, args.size())));
+    }
+
+    /**
+     * {@code drop}/{@code put}: the whole remainder is the carried target, optionally preceded by a quantity
+     * ({@code drop 2 coins}).
+     */
+    private static Command dropCommand(List<String> args) {
+        if (args.isEmpty()) {
+            return null;
+        }
+        if (hasLeadingQuantity(args)) {
+            Quantified quantified = quantified(args);
+            return quantified == null
+                    ? null
+                    : new DropCommand(joinRemainder(quantified.getWords()), quantified.getQuantity());
+        }
+        return new DropCommand(joinRemainder(args));
+    }
+
+    /** The words after a leading quantity, and the quantity itself. */
+    @Value
+    private static class Quantified {
+        int quantity;
+        List<String> words;
+    }
+
+    /** Whether the arguments open with an all-digits token followed by at least one more word. */
+    private static boolean hasLeadingQuantity(List<String> args) {
+        String first = args.getFirst();
+        return args.size() > 1 && !first.isEmpty() && first.chars().allMatch(Character::isDigit);
+    }
+
+    /**
+     * Splits off a leading quantity. The count has the shape of a menu number (a short positive integer); a
+     * {@code 0} or an over-long number fits no command, so the line falls through to unknown, the shape being
+     * the parser's question and the count's sufficiency the use case's. When more than one is asked for, the
+     * last word loses one trailing {@code s}: "3 coins" designates "coin", which the singular description
+     * "A copper coin." contains. Dropping a letter only widens a substring match ("glass" still matches as
+     * "glas"); an irregular plural ("loaves") is not recognised.
+     *
+     * @return the quantity and the remaining words, or {@code null} when the count is not a positive number
+     */
+    private static Quantified quantified(List<String> args) {
+        if (!isMenuNumber(args.getFirst())) {
+            return null;
+        }
+        int quantity = Integer.parseInt(args.getFirst());
+        List<String> words = new ArrayList<>(args.subList(1, args.size()));
+        if (quantity > 1) {
+            String last = words.getLast();
+            if (last.length() > 1 && (last.endsWith("s") || last.endsWith("S"))) {
+                words.set(words.size() - 1, last.substring(0, last.length() - 1));
+            }
+        }
+        return new Quantified(quantity, words);
+    }
+
+    /** Whether a standalone {@code from} appears among the words. */
+    private static boolean containsFrom(List<String> words) {
+        return words.stream().anyMatch(word -> word.equalsIgnoreCase("from"));
     }
 
     /**

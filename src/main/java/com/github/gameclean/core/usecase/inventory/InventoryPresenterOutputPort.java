@@ -1,6 +1,6 @@
 package com.github.gameclean.core.usecase.inventory;
 
-import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.port.ErrorHandlingPresenterOutputPort;
 
@@ -19,12 +19,15 @@ import java.util.List;
  * so the not-found outcome belongs to this port; only the <em>rendering</em> is shared, via the same
  * {@code OrientRenderer} collaborator the orient-opened presenters compose (composition, not port reuse).
  *
- * <p>Domain objects pass straight through ({@link Item}) — no response DTOs.
+ * <p>Domain objects pass straight through ({@link ItemPile}) — no response DTOs.
  */
 public interface InventoryPresenterOutputPort extends ErrorHandlingPresenterOutputPort {
 
-    /** Happy path: the items in the player's keeping, possibly none (the renderer phrases the empty case). */
-    void presentCarriedItems(List<Item> items);
+    /**
+     * Happy path: the items in the player's keeping, grouped into piles (the coins of a countable kind are one
+     * pile), possibly none (the renderer phrases the empty case).
+     */
+    void presentCarriedItems(List<ItemPile> items);
 
     /** The ambient player does not resolve to a stored player — a configuration or data fault, surfaced plainly. */
     void presentPlayerNotFound(PlayerId playerId);

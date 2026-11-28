@@ -2,6 +2,7 @@ package com.github.gameclean.infrastructure.terminal.render;
 
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -50,7 +51,7 @@ public class ItemRenderer {
      * "It is empty." Choosing the empty phrasing is formatting this renderer owns; <em>that</em> the item is
      * a container was the use case's decision (a distinct outcome stripe), never inferred here.
      */
-    public void renderContainerContents(Item container, List<Item> contents) {
+    public void renderContainerContents(Item container, List<ItemPile> contents) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.YELLOW).bold())
                 .append(container.getShortDescription())
@@ -65,9 +66,9 @@ public class ItemRenderer {
                     .append("Inside you see:")
                     .style(AttributedStyle.DEFAULT);
             contents.stream()
-                    .map(Item::getShortDescription)
+                    .map(ItemRenderer::pileLine)
                     .sorted()
-                    .forEach(description -> sb.append(System.lineSeparator()).append("  ").append(description));
+                    .forEach(line -> sb.append(System.lineSeparator()).append("  ").append(line));
         }
         console.write(sb);
     }
@@ -86,16 +87,16 @@ public class ItemRenderer {
      * The disambiguation menu: a prompt naming the ambiguous fragment, then the candidates numbered 1..N in
      * the order given (the presenter's stable order), then how to choose.
      */
-    public void renderAmbiguousTarget(String target, List<Item> orderedCandidates) {
+    public void renderAmbiguousTarget(String target, List<ItemPile> orderedCandidates) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.CYAN))
                 .append("Which '%s' do you mean?".formatted(target))
                 .style(AttributedStyle.DEFAULT);
         int number = 1;
-        for (Item candidate : orderedCandidates) {
+        for (ItemPile candidate : orderedCandidates) {
             sb.append(System.lineSeparator())
                     .append("  %d. ".formatted(number++))
-                    .append(candidate.getShortDescription());
+                    .append(pileLine(candidate));
         }
         sb.append(System.lineSeparator()).append("Type the number to choose.");
         console.write(sb);
@@ -111,12 +112,28 @@ public class ItemRenderer {
         console.printError("You are no longer carrying that.");
     }
 
-    /** Confirmation that the player has taken an item into their keeping. */
-    public void renderItemTaken(Item item) {
+    /**
+     * Confirmation that the player has taken items into their keeping: one item by its short description, several
+     * (always of one countable kind) as a count — "You take 3 copper coins."
+     */
+    public void renderItemsTaken(List<Item> items) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.GREEN))
-                .append("You take %s".formatted(item.getShortDescription()));
+                .append(items.size() == 1
+                        ? "You take %s".formatted(items.getFirst().getShortDescription())
+                        : "You take %s.".formatted(counted(items)));
         console.write(sb);
+    }
+
+    /** The take was refused: the pile on the ground holds fewer than the player asked for — "There are only 3 copper coins here." */
+    public void renderNotThatManyHere(ItemPile pile) {
+        console.printError("There %s only %s here.".formatted(
+                pile.size() == 1 ? "is" : "are", countedPile(pile)));
+    }
+
+    /** The drop was refused: the player carries fewer than they asked to drop — "You are carrying only 3 copper coins." */
+    public void renderNotThatManyCarried(ItemPile pile) {
+        console.printError("You are carrying only %s.".formatted(countedPile(pile)));
     }
 
     /**
@@ -170,12 +187,27 @@ public class ItemRenderer {
         console.printError("You cannot carry that — it will not budge.");
     }
 
-    /** Confirmation that the player has put an item down in the current scene. */
-    public void renderItemDropped(Item item) {
+    /**
+     * Confirmation that the player has put items down in the current scene: one item by its short description,
+     * several (always of one countable kind) as a count — "You drop 2 copper coins."
+     */
+    public void renderItemsDropped(List<Item> items) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.GREEN))
-                .append("You drop %s".formatted(item.getShortDescription()));
+                .append(items.size() == 1
+                        ? "You drop %s".formatted(items.getFirst().getShortDescription())
+                        : "You drop %s.".formatted(counted(items)));
         console.write(sb);
+    }
+
+    /** Several items of one kind worded as a count of the first one's description: "3 copper coins". */
+    private static String counted(List<Item> items) {
+        return English.quantity(items.size(), English.nounPhrase(items.getFirst().getShortDescription()));
+    }
+
+    /** A pile worded as a count of its description: "3 copper coins", "1 rusty dagger". */
+    private static String countedPile(ItemPile pile) {
+        return English.quantity(pile.size(), English.nounPhrase(pile.representative().getShortDescription()));
     }
 
     /**
@@ -183,7 +215,7 @@ public class ItemRenderer {
      * for a stable display order (the persisted collection is unordered). An empty keeping is the same
      * outcome phrased differently — choosing that wording is exactly the formatting this renderer owns.
      */
-    public void renderCarriedItems(List<Item> items) {
+    public void renderCarriedItems(List<ItemPile> items) {
         if (items.isEmpty()) {
             console.write(new AttributedStringBuilder().append("You are carrying nothing."));
             return;
@@ -193,10 +225,20 @@ public class ItemRenderer {
                 .append("You are carrying:")
                 .style(AttributedStyle.DEFAULT);
         items.stream()
-                .map(Item::getShortDescription)
+                .map(ItemRenderer::pileLine)
                 .sorted()
-                .forEach(description -> sb.append(System.lineSeparator()).append("  ").append(description));
+                .forEach(line -> sb.append(System.lineSeparator()).append("  ").append(line));
         console.write(sb);
+    }
+
+    /**
+     * One pile as a listed line: the short description, followed by "(N total)" when the pile holds more than
+     * one item — "A copper coin. (3 total)". The grouping is the model's; this only words the count. Shared by
+     * every listing of items (the ground, the keeping, a container's contents, a disambiguation menu).
+     */
+    public static String pileLine(ItemPile pile) {
+        String description = pile.representative().getShortDescription();
+        return pile.size() > 1 ? "%s (%d total)".formatted(description, pile.size()) : description;
     }
 
     /** The player picked a number outside the offered menu; the menu still stands. */

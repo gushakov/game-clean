@@ -2,6 +2,7 @@ package com.github.gameclean.core.usecase.explore;
 
 import com.github.gameclean.core.model.combat.HitPoints;
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.ItemId;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.player.Player;
@@ -45,7 +46,7 @@ class ExamineUseCaseTest {
     @Mock
     private OrientPlayerSubcaseInputPort orientPlayerSubcase;
     @Mock
-    private SelectTargetSubcaseInputPort<SceneId, Item> selectTargetSubcase;
+    private SelectTargetSubcaseInputPort<SceneId, ItemPile> selectTargetSubcase;
     @Mock
     private ItemRepositoryOperationsOutputPort itemOps;
 
@@ -56,7 +57,7 @@ class ExamineUseCaseTest {
     void describesTheItemSelectResolvesByDescription() {
         Item dagger = item("itmRt4Xw7Kq", "A rusty dagger.");
         orientReturns("scn1");
-        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(dagger);
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(pileOf(dagger));
 
         useCase.playerExaminesTarget("dagger");
 
@@ -70,7 +71,7 @@ class ExamineUseCaseTest {
     void describesTheItemSelectResolvesByChoice() {
         Item dagger = item("itmRt4Xw7Kq", "A rusty dagger.");
         orientReturns("scn1");
-        when(selectTargetSubcase.playerDesignatesChosenCandidate(1, List.of("itmRt4Xw7Kq"), HERE)).thenReturn(dagger);
+        when(selectTargetSubcase.playerDesignatesChosenCandidate(1, List.of("itmRt4Xw7Kq"), HERE)).thenReturn(pileOf(dagger));
 
         useCase.playerExaminesChosenCandidate(1, List.of("itmRt4Xw7Kq"));
 
@@ -84,12 +85,12 @@ class ExamineUseCaseTest {
         Item chest = container("itmCh3StXw7", "An oak chest.");
         Item dagger = item("itmRt4Xw7Kq", "A rusty dagger.");
         orientReturns("scn1");
-        when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(chest);
+        when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(pileOf(chest));
         when(itemOps.findItemsInside(chest.getId())).thenReturn(List.of(dagger));
 
         useCase.playerExaminesTarget("chest");
 
-        verify(presenter).presentContainerContents(chest, List.of(dagger));
+        verify(presenter).presentContainerContents(chest, ItemPile.pilesOf(List.of(dagger)));
         verify(presenter, never()).presentItemDescription(any());
         verifyNoMoreInteractions(presenter);
     }
@@ -98,7 +99,7 @@ class ExamineUseCaseTest {
     void revealsAnEmptyContainerAsTheSameStripeWithNoContents() {
         Item chest = container("itmCh3StXw7", "An oak chest.");
         orientReturns("scn1");
-        when(selectTargetSubcase.playerDesignatesChosenCandidate(1, List.of("itmCh3StXw7"), HERE)).thenReturn(chest);
+        when(selectTargetSubcase.playerDesignatesChosenCandidate(1, List.of("itmCh3StXw7"), HERE)).thenReturn(pileOf(chest));
         when(itemOps.findItemsInside(chest.getId())).thenReturn(List.of());
 
         useCase.playerExaminesChosenCandidate(1, List.of("itmCh3StXw7"));
@@ -111,7 +112,7 @@ class ExamineUseCaseTest {
     void routesAContainmentQueryFailureToTheCatchAll() {
         Item chest = container("itmCh3StXw7", "An oak chest.");
         orientReturns("scn1");
-        when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(chest);
+        when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(pileOf(chest));
         PersistenceOperationsError boom = new PersistenceOperationsError("database unavailable");
         when(itemOps.findItemsInside(chest.getId())).thenThrow(boom);
 
@@ -190,5 +191,9 @@ class ExamineUseCaseTest {
                 .fullDescription("A longer description of the container.")
                 .container(true)
                 .build();
+    }
+
+    private static ItemPile pileOf(Item item) {
+        return ItemPile.pilesOf(List.of(item)).get(0);
     }
 }

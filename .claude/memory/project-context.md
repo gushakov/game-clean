@@ -75,7 +75,7 @@ Text-based RPG that showcases Clean DDD. Public repo on `github.com`
   `infrastructure/transaction/` (Spring tx adapter + config), `infrastructure/terminal/` (JLine; sub-packaged
   by concern — root holds `ConsoleSession` driving loop + `TerminalConfig` resource wiring + `AffordanceContext`
   (session-lifetime conversational buffer holding one armed `Affordance`, #72/#79) + the **sealed** `Affordance`
-  value (`SelectionAffordance` = kind + selection tokens; `EphemeralAffordance` = kind + opaque state envelope)
+  value (`SelectionAffordance` = kind + selection tokens + the player's typed quantity, #124; `EphemeralAffordance` = kind + opaque state envelope)
   + the `AffordanceKind` enum + `GameLifecycle` (session-lifetime **cross-thread** end-of-game latch:
   `endGame()` announces the game-over line + raises a `volatile` flag, `endRequested()` read by the loop — the
   first driven→driving back-channel a background actor writes; separate from `AffordanceContext`, #87);
@@ -895,7 +895,60 @@ the issue:
 The **inn scenario is complete** end to end (#115 locked exits, #117 wares authoring, #119 buy, #121 talk shows
 wares): talk to the innkeeper, fetch the coins, pay two, receive the key, pass the locked stair.
 
-Tests: 695 unit (Surefire, DB-free) + 36 integration (`*IT`, Failsafe, **ephemeral Testcontainers
+`Countable items` **PR1 complete** (issue #124) — instances of a countable kind list as one line with a count and
+are designated as one candidate (`take coin` over three coins takes one, no menu of identical lines). PR2
+(`take N` / `drop N`) follows below:
+
+- **Domain** — `Item` / `ItemTemplate` gain a nullable opaque `kindRef` (the seed entry's authoring id, copied
+  template → instance — the `opens` precedent; a plain `String`, compared, never resolved) and a false-default
+  `countable` flag. Shared gate `Item.requireValidKind`: a present handle is non-blank, countable ⇒ kind present,
+  countable ⇒ not a container. New `ItemPile` VO (`core/model/item/`): **derived, never stored** — `pilesOf(items)`
+  groups countables by kind, every other item is a pile of one (first-appearance order); members held in id order;
+  `pick(n)` (first n by id; a count outside `1..size()` is a plain `IllegalArgumentException`, the shortfall being
+  the interaction's question), `representative()`, `size()`, `idToken()` (`kind:<handle>` for a countable pile,
+  else the item id) + static `requireWellFormedToken`. Implements `Designatable` (matches the shared short
+  description).
+- **Select** — `SelectSceneItemSubcase` / `SelectInventoryItemSubcase` / `SelectContainedItemSubcase` bind
+  `T = ItemPile` (provision `ItemPile.pilesOf(...)`, token gate `ItemPile.requireWellFormedToken`). Take, Drop and
+  TakeFrom hand over `pile.pick(1).get(0)`; Examine reveals `pile.representative()`. Their own presenter ports
+  keep `Item` / `ItemId`.
+- **Presentation** — `presentScene`, `presentSceneEntered`, `presentCarriedItems` and `presentContainerContents`
+  take `List<ItemPile>`. `ItemRenderer.pileLine` ("A copper coin. (3 total)") serves the ground, the keeping, a
+  container's contents and the disambiguation menu; the four item presenters arm menus with `pile.idToken()`.
+- **Seed / persistence** — reader key `countable:` (absent = false) → `ItemEntry.countable`, placed between `spawn`
+  and `opens` so no two booleans are adjacent in the positional carrier; the gate and `YamlGameSeedSource.toTemplate`
+  both set `kindRef(entry.getId())`, so loot and bought wares pile with their kind. `V21__item_kind_and_countable.sql`;
+  `ItemDbEntity` maps both columns by name.
+- **Content** — `itm3` (copper coin, `scenes.yaml`) and `itm15` (green-crusted coin, `scenes2.yaml`) are countable;
+  the `scenes.yaml` header documents the key. A play DB seeded before V21 keeps kindless coins — reset the volume.
+
+`Countable items` **PR2 complete** (issue #124) — `take 3 coins` / `drop 2 coins`: a quantity on the two
+inventory verbs, over the PR1 `ItemPile`. No model change, no migration, no new port:
+
+- **Parser** — a leading all-digit token followed by more words is the quantity, with the `isMenuNumber` shape
+  (positive, ≤ 9 digits); `0` or an over-long number ⇒ unknown. With a count above 1 the last word loses one
+  trailing `s` (`3 coins` designates `coin`; irregular plurals unsupported). Quantity + `from` ⇒ unknown
+  (`take N … from …` deferred, never silently one). `take 3` alone keeps `3` as the target; `take the 2 coins`
+  is not recognised (the number must be the first word). `TakeCommand`/`DropCommand` carry `quantity` (1-arg
+  constructors default to 1).
+- **Input ports** — `playerTakesTarget(String, int)` / `playerTakesChosenCandidate(int, List<String>, int)`, Drop
+  likewise (signatures replaced, no overloads).
+- **Use cases** — Take: anchored refusal → shortfall `presentNotThatMany(ItemPile, int requested)` → one lock-aware
+  block holding N versioned saves (`pile.pick(n)`, first n by id), all or nothing; any loss ⇒
+  `presentItemGotAway(representative id)`; success `presentItemsTaken(List<Item>)` (replaces `presentItemTaken`).
+  Drop: shortfall → plain `doInTransaction` with N saves → `presentItemsDropped(List<Item>)`; the propagation pin
+  extended to N. No new throw in the use case: a count < 1 hits `ItemPile.pick`'s precondition → `presentError`.
+  A non-countable is a pile of one, so `take 2 dagger` is a shortfall.
+- **Menu path** — the count survives a disambiguation menu through the dispatcher slot on `AffordanceContext`
+  (see the conversation-dispatcher entry in `project-context-extended.md`; design-notes §9).
+- **Terminal** — `ItemRenderer.renderItemsTaken`/`renderItemsDropped` (one item reads as before; several:
+  "You take 3 copper coins."), `renderNotThatManyHere` ("There are only 3 copper coins here.") /
+  `renderNotThatManyCarried` ("You are carrying only 3 copper coins."); `English.nounPhrase` (drops the full stop
+  and one leading article) composes with `English.quantity`. Guidance lists `take [n] <target>` /
+  `drop [n] <target>`.
+- **Deferred** — `take N … from …`, `take all coin`, authored plurals for irregular nouns.
+
+Tests: 746 unit (Surefire, DB-free) + 37 integration (`*IT`, Failsafe, **ephemeral Testcontainers
 Postgres** via `AbstractPostgresIT` + `@ServiceConnection` — isolated from the `docker-compose` play DB
 and from prior runs; issue #17). Not yet: `look <exit>` (awaits an `Exit` description), `examine`
 over carried items (needs a composite ground∪keeping provisioner), **container capacity** (the first

@@ -58,6 +58,14 @@ public class ItemDbEntity {
     @Column("opens")
     private String opens;
 
+    /** Authoring handle of the kind the item was minted from — null on rows older than the handle. */
+    @Column("kind_ref")
+    private String kindRef;
+
+    /** Countable: the kind's instances are interchangeable and are listed as one pile. */
+    @Column("countable")
+    private boolean countable;
+
     @Embedded.Nullable
     private LocationDbEntity location;
 }

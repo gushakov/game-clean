@@ -1,7 +1,7 @@
 package com.github.gameclean.core.usecase.select;
 
-import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.port.persistence.ItemRepositoryOperationsOutputPort;
 
 import java.util.List;
@@ -19,29 +19,29 @@ import java.util.List;
  * container.
  *
  * <p>The whole dialogue skeleton lives on {@link AbstractSelectTargetSubcase}; this concrete binds the two
- * type-specific facts — its provenance and its candidate type's token shape (an {@link ItemId}).
+ * type-specific facts — its provenance and its candidate type's token shape. The candidates are
+ * {@link ItemPile}s grouped over the whole union, so a countable kind lying in two of the searched containers is
+ * one candidate.
  */
-public class SelectContainedItemSubcase extends AbstractSelectTargetSubcase<List<ItemId>, Item> {
+public class SelectContainedItemSubcase extends AbstractSelectTargetSubcase<List<ItemId>, ItemPile> {
 
     private final ItemRepositoryOperationsOutputPort itemOps;
 
-    public SelectContainedItemSubcase(SelectTargetPresenterOutputPort<Item> presenter,
+    public SelectContainedItemSubcase(SelectTargetPresenterOutputPort<ItemPile> presenter,
                                       ItemRepositoryOperationsOutputPort itemOps) {
         super(presenter);
         this.itemOps = itemOps;
     }
 
     @Override
-    protected List<Item> provisionCandidates(List<ItemId> containers) {
-        return containers.stream()
+    protected List<ItemPile> provisionCandidates(List<ItemId> containers) {
+        return ItemPile.pilesOf(containers.stream()
                 .flatMap(container -> itemOps.findItemsInside(container).stream())
-                .toList();
+                .toList());
     }
 
     @Override
     protected void requireWellFormedToken(String idToken) {
-        // Reconstitution as pure validity gate — the instance is discarded; only the throw on a malformed
-        // token matters.
-        ItemId.of(idToken);
+        ItemPile.requireWellFormedToken(idToken);
     }
 }

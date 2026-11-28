@@ -13,6 +13,13 @@ import java.util.Objects;
  * Kept a {@code List<String>} of primitives on purpose: "primitives inward" at the driving edge (design-notes
  * §9), and the minimal currency because a durable source of truth exists to correlate the pick against.
  *
+ * <p>It also carries the <b>quantity the player typed</b> with the designation the menu continues ({@code take 2
+ * coin} over two kinds of coin): the one field the core did not compute. It is the player's own input, echoed
+ * back to the pick so the count is not lost on the way through the menu, the way a form keeps a field's value
+ * across a re-render. The console stamps it on {@link AffordanceContext} before dispatching a counted
+ * designation, and {@link AffordanceContext#offer} copies it in; it is 1 for every designation that carries no
+ * count. Like the tokens it is relayed, never read to decide: the use case asks whether the pile holds that many.
+ *
  * @see Affordance
  */
 @Value
@@ -23,8 +30,20 @@ public class SelectionAffordance implements Affordance {
     /** The offered candidate id tokens in display order. */
     List<String> tokens;
 
-    public SelectionAffordance(AffordanceKind kind, List<String> tokens) {
+    /** The quantity the player typed with the designation this menu continues; 1 when none was typed. */
+    int quantity;
+
+    public SelectionAffordance(AffordanceKind kind, List<String> tokens, int quantity) {
         this.kind = Objects.requireNonNull(kind, "kind must not be null");
         this.tokens = List.copyOf(Objects.requireNonNull(tokens, "tokens must not be null"));
+        if (quantity < 1) {
+            throw new IllegalArgumentException("quantity must be positive, got " + quantity);
+        }
+        this.quantity = quantity;
+    }
+
+    /** An offer continuing a designation with no typed quantity: one. */
+    public SelectionAffordance(AffordanceKind kind, List<String> tokens) {
+        this(kind, tokens, 1);
     }
 }

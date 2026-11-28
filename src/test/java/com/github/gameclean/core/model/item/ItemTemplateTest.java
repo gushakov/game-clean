@@ -157,6 +157,36 @@ class ItemTemplateTest {
     }
 
     @Test
+    void rejects_a_countable_kind_without_a_kind_handle() {
+        assertThatExceptionOfType(InvalidDomainObjectError.class)
+                .isThrownBy(() -> templateBuilder().countable(true).build());
+    }
+
+    @Test
+    void rejects_a_countable_container_kind() {
+        assertThatExceptionOfType(InvalidDomainObjectError.class)
+                .isThrownBy(() -> templateBuilder().kindRef("itm9").countable(true).container(true).build());
+    }
+
+    @Test
+    void instances_copy_the_kind_handle_and_the_countable_flag() {
+        ItemTemplate coin = templateBuilder().shortDescription("A copper coin.")
+                .currency(true)
+                .kindRef("itm3")
+                .countable(true)
+                .build();
+
+        Item onGround = coin.instanceAt(ItemId.of("itmC0inAaaa"), SceneId.of("scn1"));
+        Item inHand = coin.instanceHeldBy(ItemId.of("itmC0inBbbb"), PlayerId.of("plr1"));
+        Item inside = coin.instanceInside(ItemId.of("itmC0inCccc"), ItemId.of("itmCh3StXw7"));
+
+        assertThat(List.of(onGround, inHand, inside)).allSatisfy(item -> {
+            assertThat(item.getKindRef()).isEqualTo("itm3");
+            assertThat(item.isCountable()).isTrue();
+        });
+    }
+
+    @Test
     void instanceHeldBy_places_the_instance_in_the_holders_keeping_and_copies_the_instance_facts() {
         // The hands counterpart of spawnInto: the ware a purchase mints appears directly in the buyer's
         // keeping. The id is handed in (the use case mints it), and every instance-copied fact rides onto the

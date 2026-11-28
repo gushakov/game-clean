@@ -327,7 +327,7 @@ class InitializeGameUseCaseTest {
         // itm1 declares contents without the container capability — an authoring shape violation at the gate.
         givenSeed(seed(twoConnectedScenes(), "scn1",
                 new ItemEntry("itm1", "A rusty dagger.", "A plain iron dagger.", false, null,
-                        List.of(new ContainsEntry("itm2", 1, 2)), null, null, false)));
+                        List.of(new ContainsEntry("itm2", 1, 2)), null, false, null, false)));
         when(playerOps.currentPlayerId()).thenReturn("plr1");
 
         useCase.systemInitializesGame();
@@ -467,7 +467,7 @@ class InitializeGameUseCaseTest {
     void anAuthoredPortableTrueMakesAContainerCarryable() {
         givenSeed(seed(twoConnectedScenes(), "scn1",
                 new ItemEntry("itm6", "A barnacled sea chest.", "A sea chest crusted white with barnacle.",
-                        true, Boolean.TRUE, List.of(), new SpawnEntry(List.of("scn1"), 1, 1, 1), null, false)));
+                        true, Boolean.TRUE, List.of(), new SpawnEntry(List.of("scn1"), 1, 1, 1), false, null, false)));
         when(sceneOps.worldIsEmpty()).thenReturn(true);
         when(playerOps.currentPlayerId()).thenReturn("plr1");
         when(playerRepositoryOps.findPlayer(PlayerId.of("plr1"))).thenReturn(Optional.empty());
@@ -487,7 +487,7 @@ class InitializeGameUseCaseTest {
     void anAuthoredPortableFalseAnchorsAPlainItem() {
         givenSeed(seed(twoConnectedScenes(), "scn1",
                 new ItemEntry("itm8", "A granite anvil.", "An anvil nobody carries anywhere.",
-                        false, Boolean.FALSE, null, new SpawnEntry(List.of("scn1"), 1, 1, 1), null, false)));
+                        false, Boolean.FALSE, null, new SpawnEntry(List.of("scn1"), 1, 1, 1), false, null, false)));
         when(sceneOps.worldIsEmpty()).thenReturn(true);
         when(playerOps.currentPlayerId()).thenReturn("plr1");
         when(playerRepositoryOps.findPlayer(PlayerId.of("plr1"))).thenReturn(Optional.empty());
@@ -746,7 +746,7 @@ class InitializeGameUseCaseTest {
         // authored `portable: true`, so portability is satisfied and the container capability alone condemns it.
         givenSeed(seedWithItemsAndNpcs(twoConnectedScenes(), "scn1",
                 List.of(new ItemEntry("itm4", "An oak chest.", "A heavy oak chest.", true, Boolean.TRUE,
-                        List.of(), null, null, false)),
+                        List.of(), null, false, null, false)),
                 List.of(npcWithOffers("npc2", List.of(offer("chest", "A sea-worthy chest.", 4, "itm4")), "scn1"))));
         when(playerOps.currentPlayerId()).thenReturn("plr1");
 
@@ -776,7 +776,7 @@ class InitializeGameUseCaseTest {
         // containment-target shape, not the corpse check's one-ref-per-NPC map.
         givenSeed(seedWithItemsAndNpcs(twoConnectedScenes(), "scn1",
                 List.of(new ItemEntry("itm4", "An oak chest.", "A heavy oak chest.", true, Boolean.TRUE,
-                        List.of(), null, null, false)),
+                        List.of(), null, false, null, false)),
                 List.of(npcWithOffers("npc2", List.of(
                         offer("room", "A room.", 2, "itm9"),
                         offer("chest", "A sea-worthy chest.", 4, "itm4")), "scn1"))));
@@ -851,11 +851,45 @@ class InitializeGameUseCaseTest {
     }
 
     @Test
+    void spawnsItemsCarryingTheirAuthoringIdAsKindAndTheCountableFlag() {
+        // The authoring handle becomes the kind every instance carries; the countable flag rides with it.
+        givenSeed(seed(twoConnectedScenes(), "scn1",
+                new ItemEntry("itm3", "A copper coin.", "A single dull copper coin.",
+                        false, null, null, new SpawnEntry(List.of("scn1"), 1, 1, 1), true, null, true)));
+        when(sceneOps.worldIsEmpty()).thenReturn(true);
+        when(playerOps.currentPlayerId()).thenReturn("plr1");
+        when(playerRepositoryOps.findPlayer(PlayerId.of("plr1"))).thenReturn(Optional.empty());
+        dice.willRoll(true).willPick(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        runTransactionWithResult(txOps);
+
+        useCase.systemInitializesGame();
+
+        ArgumentCaptor<Item> saved = ArgumentCaptor.forClass(Item.class);
+        verify(itemOps).saveItem(saved.capture());
+        assertThat(saved.getValue().getKindRef()).isEqualTo("itm3");
+        assertThat(saved.getValue().isCountable()).isTrue();
+    }
+
+    @Test
+    void rejectsACountableContainerAndDoesNotInitialize() {
+        // A pile of sacks would hide what each one holds: countable items are never containers.
+        givenSeed(seed(twoConnectedScenes(), "scn1",
+                new ItemEntry("itm7", "A grain sack.", "A sack of coarse grain.",
+                        true, Boolean.TRUE, List.of(), null, true, null, false)));
+        when(playerOps.currentPlayerId()).thenReturn("plr1");
+
+        useCase.systemInitializesGame();
+
+        verify(presenter).presentInvalidParametersError(any(InvalidDomainObjectError.class));
+        verifyNothingInitialized();
+    }
+
+    @Test
     void rejectsACurrencyItemThatIsAContainerAndDoesNotInitialize() {
         // A purse is not a coin: currency holds nothing (and, by the container default, is anchored besides).
         givenSeed(seed(twoConnectedScenes(), "scn1",
                 new ItemEntry("itm7", "A coin purse.", "A purse heavy with coins.",
-                        true, null, List.of(), null, null, true)));
+                        true, null, List.of(), null, false, null, true)));
         when(playerOps.currentPlayerId()).thenReturn("plr1");
 
         useCase.systemInitializesGame();
@@ -869,7 +903,7 @@ class InitializeGameUseCaseTest {
         // `currency: true` together with `portable: false` is invalid parameters: money bolted down cannot be paid.
         givenSeed(seed(twoConnectedScenes(), "scn1",
                 new ItemEntry("itm7", "A heavy millstone coin.", "A coin as big as a millstone.",
-                        false, Boolean.FALSE, null, null, null, true)));
+                        false, Boolean.FALSE, null, null, false, null, true)));
         when(playerOps.currentPlayerId()).thenReturn("plr1");
 
         useCase.systemInitializesGame();
@@ -1047,7 +1081,7 @@ class InitializeGameUseCaseTest {
     /** A corpse template: a container with no ground-spawn rule — placed only by the death drop. */
     private static ItemEntry corpseItem(String id) {
         return new ItemEntry(id, "The corpse of a hooded wanderer.", "The wanderer lies where it fell.",
-                true, null, null, null, null, false);
+                true, null, null, null, false, null, false);
     }
 
     private static NpcEntry npc(String id, int moveNumerator, int moveDenominator,
@@ -1098,44 +1132,44 @@ class InitializeGameUseCaseTest {
     /** A certain ground-spawning item in scn1 that opens the given lock. */
     private static ItemEntry key(String id, String opens) {
         return new ItemEntry(id, "A small brass key.", "A small brass key on a loop of cord.", false, null, null,
-                new SpawnEntry(List.of("scn1"), 1, 1, 1), opens, false);
+                new SpawnEntry(List.of("scn1"), 1, 1, 1), false, opens, false);
     }
 
     private static ItemEntry item(String id, int chanceNumerator, int chanceDenominator, int max,
                                   String... candidateScenes) {
         return new ItemEntry(id, "A rusty dagger.", "A plain iron dagger, rusty but usable.", false, null, null,
-                new SpawnEntry(List.of(candidateScenes), chanceNumerator, chanceDenominator, max), null, false);
+                new SpawnEntry(List.of(candidateScenes), chanceNumerator, chanceDenominator, max), false, null, false);
     }
 
     /** A contained-only item: no spawn rule (never on the ground), appears only through containers. */
     private static ItemEntry containedOnlyItem(String id) {
         return new ItemEntry(id, "A rusty dagger.", "A plain iron dagger, rusty but usable.",
-                false, null, null, null, null, false);
+                false, null, null, null, false, null, false);
     }
 
     /** An offered ware with no ground-spawn rule: the offer is the world's only route to it. */
     private static ItemEntry wareWithoutSpawnRule(String id) {
         return new ItemEntry(id, "A small brass key.", "A small brass key on a loop of cord.",
-                false, null, null, null, "guest-room", false);
+                false, null, null, null, false, "guest-room", false);
     }
 
     /** A container with unauthored {@code portable} — the gate's container default (anchored) applies. */
     private static ItemEntry containerItem(String id, List<ContainsEntry> contains, int chanceNumerator,
                                            int chanceDenominator, int max, String... candidateScenes) {
         return new ItemEntry(id, "An oak chest.", "A heavy oak chest banded in black iron.", true, null, contains,
-                new SpawnEntry(List.of(candidateScenes), chanceNumerator, chanceDenominator, max), null, false);
+                new SpawnEntry(List.of(candidateScenes), chanceNumerator, chanceDenominator, max), false, null, false);
     }
 
     /** A plain item the author explicitly anchors — ware an NPC cannot hand over, so it cannot be offered. */
     private static ItemEntry anchoredItem(String id) {
         return new ItemEntry(id, "A granite anvil.", "An anvil nobody carries anywhere.",
-                false, Boolean.FALSE, null, new SpawnEntry(List.of("scn1"), 1, 1, 1), null, false);
+                false, Boolean.FALSE, null, new SpawnEntry(List.of("scn1"), 1, 1, 1), false, null, false);
     }
 
     /** A currency item: the authored money flag, unauthored portable (a plain item, so carryable). */
     private static ItemEntry coin(String id) {
         return new ItemEntry(id, "A copper coin.", "A single dull copper coin.",
-                false, null, null, new SpawnEntry(List.of("scn1"), 1, 1, 1), null, true);
+                false, null, null, new SpawnEntry(List.of("scn1"), 1, 1, 1), false, null, true);
     }
 
     private static Player player(String id, String currentScene) {

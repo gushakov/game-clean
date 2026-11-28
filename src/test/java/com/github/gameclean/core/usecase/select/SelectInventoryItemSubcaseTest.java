@@ -3,6 +3,7 @@ package com.github.gameclean.core.usecase.select;
 import com.github.gameclean.core.model.InvalidDomainObjectError;
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.port.SubcaseAlreadyPresented;
@@ -34,7 +35,7 @@ class SelectInventoryItemSubcaseTest {
     private static final PlayerId SELF = PlayerId.of("plr1");
 
     @Mock
-    private SelectTargetPresenterOutputPort<Item> presenter;
+    private SelectTargetPresenterOutputPort<ItemPile> presenter;
     @Mock
     private ItemRepositoryOperationsOutputPort itemOps;
 
@@ -48,9 +49,9 @@ class SelectInventoryItemSubcaseTest {
         Item dagger = heldItem("itmRt4Xw7Kq", "A rusty dagger.");
         when(itemOps.findItemsHeldBy(SELF)).thenReturn(List.of(dagger, heldItem("itmLm2bQ9Zx", "A brass lantern.")));
 
-        Item resolved = subcase.playerDesignatesTarget("dagger", SELF);
+        ItemPile resolved = subcase.playerDesignatesTarget("dagger", SELF);
 
-        assertThat(resolved).isEqualTo(dagger);
+        assertThat(resolved.getMembers()).containsExactly(dagger);
         verifyNoInteractions(presenter);
     }
 
@@ -74,9 +75,9 @@ class SelectInventoryItemSubcaseTest {
         assertThatThrownBy(() -> subcase.playerDesignatesTarget("rusty", SELF))
                 .isInstanceOf(SubcaseAlreadyPresented.class);
 
-        ArgumentCaptor<List<Item>> captor = captor();
+        ArgumentCaptor<List<ItemPile>> captor = captor();
         verify(presenter).presentAmbiguousTarget(eq("rusty"), captor.capture());
-        assertThat(captor.getValue()).containsExactlyInAnyOrder(rustyDagger, rustyKey);
+        assertThat(captor.getValue()).extracting(ItemPile::representative).containsExactlyInAnyOrder(rustyDagger, rustyKey);
     }
 
     // --- playerDesignatesChosenCandidate (designation by choosing from the offer) -------------------
@@ -86,9 +87,9 @@ class SelectInventoryItemSubcaseTest {
         Item dagger = heldItem("itmRt4Xw7Kq", "A rusty dagger.");
         when(itemOps.findItemsHeldBy(SELF)).thenReturn(List.of(dagger));
 
-        Item resolved = subcase.playerDesignatesChosenCandidate(1, List.of("itmRt4Xw7Kq", "itmKey8Pp3a"), SELF);
+        ItemPile resolved = subcase.playerDesignatesChosenCandidate(1, List.of("itmRt4Xw7Kq", "itmKey8Pp3a"), SELF);
 
-        assertThat(resolved).isEqualTo(dagger);
+        assertThat(resolved.getMembers()).containsExactly(dagger);
         verifyNoInteractions(presenter);
     }
 
@@ -145,7 +146,7 @@ class SelectInventoryItemSubcaseTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static ArgumentCaptor<List<Item>> captor() {
+    private static ArgumentCaptor<List<ItemPile>> captor() {
         return ArgumentCaptor.forClass(List.class);
     }
 }

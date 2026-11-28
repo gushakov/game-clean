@@ -1,6 +1,6 @@
 package com.github.gameclean.infrastructure.terminal.presenter;
 
-import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.usecase.inventory.InventoryPresenterOutputPort;
 import com.github.gameclean.infrastructure.terminal.render.Console;
@@ -34,7 +34,7 @@ public class TerminalInventoryPresenter implements InventoryPresenterOutputPort 
     Console console;
 
     @Override
-    public void presentCarriedItems(List<Item> items) {
+    public void presentCarriedItems(List<ItemPile> items) {
         itemRenderer.renderCarriedItems(items);
     }
 

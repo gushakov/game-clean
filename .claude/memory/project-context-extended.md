@@ -65,7 +65,9 @@ Established by the scenes persistence spike, repeated for each aggregate. Lives 
   `LockDbEntity`), `V18` item `opens` nullable (#115), `V19` item `currency` boolean not null default false
    (#117), `V20` `npc_offer` child table `(npc_id, idx)` PK + `unique (npc_id, ref)` (#117 — the `npc_saying`
    pattern applied to wares; no CHECK on `price`, the `npc.max_hit_points` precedent: its lower bound is the
-   domain gate's). A composite PK on an owned child
+   domain gate's), `V21` item `kind_ref` varchar(64) nullable + `countable` boolean not null default false (#124 —
+   no backfill: the authoring handle was never stored, so older rows stay kindless and list one by one; the
+   countable invariant is the domain gate's, no CHECK). A composite PK on an owned child
   `(scene_id, name)` enforces a domain uniqueness invariant at the DB level. A merged migration is immutable
   (fix forward with a new `Vxx`); `V6` is the first to *alter* an existing table. Cross-aggregate references (`exit.target_scene_id`, `player.current_scene_id`)
   carry **no FK** — resolution is a use-case rule yielding a domain outcome, not an FK violation.
@@ -250,7 +252,11 @@ Established by the JLine entry-point work (issue #6).
 - **Conversation dispatcher** (`infrastructure/terminal/conversation/`, issues #55/#72) — continuing a
   multi-step dialogue is routed by *kind*, not hardwired. `AffordanceContext` holds one armed **sealed**
   `Affordance` (`AffordanceKind getKind()`), one carrier per family (#79): selection dialogues arm a
-  `SelectionAffordance(kind, List<String> tokens)` via `offer(kind, tokens)`; an ephemeral dialogue (blackjack)
+  `SelectionAffordance(kind, List<String> tokens, int quantity)` via `offer(kind, tokens)` — the quantity is the
+  one field the core did not compute: `ConsoleSession` stamps the player's typed count with
+  `rememberTypedQuantity(n)` before dispatching `take N`/`drop N`, `offer` copies it in, `clear()` resets it to 1,
+  and `AbstractSelectionConversation.resumeWith(ordinal, offer, quantity)` relays it (only `Take`/`Drop` use it;
+  #124); an ephemeral dialogue (blackjack)
   arms an `EphemeralAffordance(kind, Object payload)` — an **opaque envelope** written by the driven presenter,
   never read by the shell — via `arm(kind, payload)`. The XOR is structural (not a half-empty record); `kind` is
   a pure routing key. A
@@ -342,7 +348,9 @@ The app reads from a TTY; to drive it without one (Claude sessions, CI smoke che
 - **Start from a fresh play DB** for a scripted scenario: seeding is idempotent and world-wide, so a DB seeded
   earlier (or seeded from the other world) keeps its old spawns. `docker compose down -v && docker compose up -d`
   (wipes all play state), then launch — add `--world scenes2.yaml` for the harbour world. Em dashes print as `�`
-  in the dumb terminal; that is the non-TTY encoding, not a renderer bug.
+  in the dumb terminal; that is the non-TTY encoding, not a renderer bug. Items spawned before a new item fact
+  existed never gain it (e.g. coins seeded before V21 have no kind, so they list one per line rather than as
+  "A copper coin. (3 total)") — another reason to reset.
 - **Never via Maven** — `mvn spring-boot:run` / `exec:java` make Maven own stdin/stdout ⇒ forced dumb mode.
 - Use this for **adapter smoke checks** and the wall-clock / concurrency exploration of thread `#3`; test
   game *logic* via JUnit on the use-case layer. See the testability stance in `design-notes.md`.

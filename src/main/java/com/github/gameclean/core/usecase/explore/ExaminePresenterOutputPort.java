@@ -1,6 +1,7 @@
 package com.github.gameclean.core.usecase.explore;
 
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.port.ErrorHandlingPresenterOutputPort;
 
 import java.util.List;
@@ -32,6 +33,7 @@ public interface ExaminePresenterOutputPort extends ErrorHandlingPresenterOutput
      * renderer's). It is a distinct stripe from {@link #presentItemDescription} because the <em>use case</em>
      * decides on the domain fact ({@code Item#isContainer()}) which outcome occurred — a presenter that had
      * to inspect the item to tell "empty container" from "not a container" would be deciding, not rendering.
+     * The contents come grouped into piles, as the ground does.
      */
-    void presentContainerContents(Item container, List<Item> contents);
+    void presentContainerContents(Item container, List<ItemPile> contents);
 }

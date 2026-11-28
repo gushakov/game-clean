@@ -79,6 +79,46 @@ class CommandParserTest {
     }
 
     @Test
+    void a_take_or_drop_without_a_typed_quantity_asks_for_one() {
+        assertThat(parser.parse("take coin")).contains(new TakeCommand("coin", 1));
+        assertThat(parser.parse("drop coin")).contains(new DropCommand("coin", 1));
+    }
+
+    @Test
+    void a_leading_number_before_a_target_is_the_quantity_and_the_plural_ending_is_dropped() {
+        assertThat(parser.parse("take 3 coins")).contains(new TakeCommand("coin", 3));
+        assertThat(parser.parse("get 2 copper coins")).contains(new TakeCommand("copper coin", 2));
+        assertThat(parser.parse("drop 2 coins")).contains(new DropCommand("coin", 2));
+        assertThat(parser.parse("put 2 COINS")).contains(new DropCommand("COIN", 2));
+        // A singular target after the number is kept as typed.
+        assertThat(parser.parse("take 3 coin")).contains(new TakeCommand("coin", 3));
+        // The article after the number is dropped like any leading article.
+        assertThat(parser.parse("take 2 the coins")).contains(new TakeCommand("coin", 2));
+    }
+
+    @Test
+    void a_quantity_of_one_keeps_the_target_as_typed() {
+        assertThat(parser.parse("take 1 glass")).contains(new TakeCommand("glass", 1));
+    }
+
+    @Test
+    void a_zero_or_over_long_quantity_is_unknown() {
+        assertThat(parser.parse("take 0 coins")).contains(new UnknownCommand("take 0 coins"));
+        assertThat(parser.parse("drop 0 coins")).contains(new UnknownCommand("drop 0 coins"));
+        assertThat(parser.parse("take 1234567890 coins")).contains(new UnknownCommand("take 1234567890 coins"));
+    }
+
+    @Test
+    void a_lone_number_after_take_is_a_target_not_a_quantity() {
+        assertThat(parser.parse("take 3")).contains(new TakeCommand("3", 1));
+    }
+
+    @Test
+    void a_quantity_with_a_from_is_unknown_rather_than_silently_taking_one() {
+        assertThat(parser.parse("take 3 coins from corpse")).contains(new UnknownCommand("take 3 coins from corpse"));
+    }
+
+    @Test
     void bare_take_or_drop_without_a_target_is_unknown() {
         assertThat(parser.parse("take")).contains(new UnknownCommand("take"));
         assertThat(parser.parse("drop")).contains(new UnknownCommand("drop"));

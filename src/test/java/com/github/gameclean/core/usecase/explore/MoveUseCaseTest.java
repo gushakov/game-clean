@@ -4,6 +4,7 @@ import com.github.gameclean.core.model.combat.HitPoints;
 import com.github.gameclean.core.model.dice.Chance;
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.npc.Npc;
 import com.github.gameclean.core.model.npc.NpcId;
@@ -94,7 +95,8 @@ class MoveUseCaseTest {
         assertThat(saved.getValue().getId()).isEqualTo(PlayerId.of("plr1"));
         assertThat(saved.getValue().getCurrentScene()).isEqualTo(SceneId.of("scn2"));
         // ...and the entered scene is presented after the move commits, with the items and NPCs in it.
-        verify(presenter).presentSceneEntered(courtyard, itemsInCourtyard, npcsInCourtyard, Optional.empty());
+        verify(presenter).presentSceneEntered(courtyard, ItemPile.pilesOf(itemsInCourtyard), npcsInCourtyard,
+                Optional.empty());
         verifyNoMoreInteractions(presenter);
     }
 

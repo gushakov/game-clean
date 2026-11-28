@@ -385,6 +385,23 @@ FACTORY — policy and assembly fuse when rule and recipe share an owner; always
 the factory of invariant duty and a domain entropy capability relieves it of identity acquisition, the two
 burdens that historically dragged factories out of the model.*)
 
+**Countable items are a derived pile, not a stored quantity (#124).** `[thread #1]` `[thread #3]` "Three
+coins" could be one row with `quantity = 3` or three rows grouped at read time. The quantity column looks
+cheaper and is not. It turns every partial take into a split (decrement one row, insert another) and every
+drop onto an existing pile into a merge, a write shape with no precedent here and a merge that needs a detector
+of its own (two drops racing to merge into one ground row). It makes every taker of any coin contend on one
+version, a false contention: two players taking different coins would collide. And it would rewrite the
+purchase, which pays by version-checked deletion of coin rows, the coin being its own double-spend detector
+(§5). Keeping each coin its own aggregate leaves all three facts as they were: `ItemPile.pilesOf` groups at
+read time, nothing ever writes a pile, and a take of N coins is N ordinary versioned saves. What makes a kind
+countable is fungibility, not sameness of description: its instances carry no individuating state, so the
+system may hand over any N (the first by id, the purchase precedent). Two identical daggers stay two lines,
+because nothing says a dagger is interchangeable. The invariant joins currency's at the gate: a countable item
+names its kind and is never a container, since a pile of purses would hide what each holds. (Promotion
+candidate, flagged not promoted: *when instances are interchangeable, model the aggregate as one instance and
+derive the group at read time; a stored quantity buys a split/merge write shape and false contention, and
+gives up the per-instance detectors the rest of the model already relies on.*)
+
 ## 3. Boundary currency: invalid-capable carrier in, valid model out
 
 This is the sharpest boundary lesson the project has produced so far, and it touches
@@ -1519,6 +1536,24 @@ each fact the skeleton used to know statically becomes either a capability inter
 instance) or an additional hook (needed before instances exist); an eager validity gate that must fire before
 provisioning is necessarily a hook, and its natural home is the concrete that binds the type.*)
 
+**A candidate need not be an aggregate: the pile is what the player designates (#124).** `[thread #1]`
+`[thread #4]` Before countable items, `take coin` over three coins presented a menu of three identical lines,
+an ambiguity the player could not resolve by meaning anything. The fix was not in the dialogue but in its
+candidate type: the three item select concretes bind `T = ItemPile`, so one countable kind is one candidate and
+the skeleton's 0/1/N branch sees a single match. The `<C, T>` generalization paid a fourth time with no change
+to the skeleton, the terminal or the select presenter port's shape, only its binding. Three points follow.
+*The parent receives a group and hands over one*: take, drop and take-from call `pick(1)`, examine describes
+`representative()`, and each keeps its own `Item`-typed outcomes, because what is taken or dropped is still one
+aggregate. *The remembered token names the kind*, `kind:<handle>`, so a menu pick re-validates fungibly: any coin
+of the kind still lying here answers for the pile, which is exactly the meaning of a countable kind. A pile of
+one non-countable item keeps the item id as its token, so plain menus read as before. *The token needs a
+discriminator*, because an authored handle (`itm3`) is itself a well-formed `ItemId`: without the `kind:`
+prefix the shape gate could not tell a kind token from an item token, and the two would collide on the very
+handle that names the kind. (Promotion candidate, flagged not promoted: *the select candidate is what the player
+can mean, not necessarily an aggregate; a derived group can be the candidate while the parent still writes
+aggregates, and a token over a second identity space needs a discriminator whenever the two spaces can spell the
+same string.*)
+
 **`take` is the select subcase's first *writing* consumer — orchestration + a write tail, and no construction
 checkpoint.** `[thread #4]` `take` is `examine`'s twin with a write: the *same* two interactions
 (designate-by-description / designate-by-choice) over the *same* `orient`+`select` opening, converging on one
@@ -1917,6 +1952,16 @@ the loser's delete would fail on the version. A balance field on `Player` would 
 its own; coins as items brought theirs. The write set is single-writer by reach (only the holder reaches a
 held item), so Buy uses the plain block, and a test pins that a lock loss reaches `presentError` as itself:
 the `drop` pin again.
+
+**Taking N is one block of N detectors, all or nothing (#124).** `[thread #3]` `take 3 coins` writes three
+coin rows, each with its own version, inside the one lock-aware block. A race lost on any of them rolls back all
+three, and the player is told the take got away, never that two of three arrived: a partial take would be an
+outcome the player did not ask for and the shortfall rule refuses up front ("There are only 2 here", never
+take-what-is-there). The block can return only one loss value, so the presented id is the pile's
+representative, not necessarily the coin that lost — the stated one-loss-per-block limit, which no
+consumer has needed to lift. `drop N` keeps the plain block: N single-writer saves are as unreachable a race as
+one, and the propagation pin was extended to N. The shortfall itself needed no detector: it is read off the
+pile before the block, and a concurrent take that shrinks the pile afterwards surfaces as the versioned loss.
 
 **`Npc` takes the contrast one step further — single-writer with *no version at all*.** `[thread #3]`
 Autonomous NPC movement writes NPCs, and today the movement ticker is their *only* writer, so `AnimateNpcs`
@@ -2685,6 +2730,30 @@ its content is computed by the core and transcribed by presenters, the adapter o
 every element passes the second-adapter test, and policy rides the payload while the machinery stays generic
 over conversations.*)
 
+**Amendment — the one field the core did not compute: a modifier the player typed (#124).** `[thread #2]`
+`[thread #4]` `take 2 coin` with copper and silver coins on the ground offers a menu, and the pick must still
+mean "two". The paragraph above says the payload is computed inward and transcribed outward by presenters, and
+the count fails both halves. The core never computed it: the player typed it. And no presenter that arms the
+menu ever sees it: the menu is presented by the shared `select` subcase, generic over six consumers, which
+never receives a count. Three ways were weighed. Threading the count through `select` (input port and
+`presentAmbiguousTarget`) would force a value on a generic port that only two of its consumers use. Letting a
+menu pick take one would lose the player's quantity silently. The chosen way is an **input-side echo**:
+`ConsoleSession` writes the typed count to a slot on `AffordanceContext` *every time* it dispatches a counted
+designation, *before* the call, and `offer` copies it into the `SelectionAffordance` the presenter arms.
+`clear()`, which the dispatcher already calls before every dispatch, resets it to 1, so a count never outlives
+its line. Two properties keep this from becoming a controller decision. The write is unconditional and
+precedes the call, so the controller never reads what the use case did (no branching on a result, unlike a
+"stamp the menu if one was armed" variant, which was rejected for exactly that). And the value is relayed,
+never evaluated: the resumed interaction asks the live pile whether it holds that many. The second-adapter test
+passes: a web form keeps a field's typed value across a re-render. So the rule above is refined, not broken:
+*presenters arm only what the core computed; a modifier the player typed with a designation is echoed by the
+input side, written unconditionally at dispatch and read only to relay.* The same line of reasoning placed
+inflection in the parser: with a count above 1, the last word of the target loses one trailing `s`, the
+article-stripping precedent (§13), because "coins" is grammar around the designation "coin" that the domain's
+substring match should never have to know. (Promotion candidate, flagged not promoted: *a continuation buffer
+may carry player input alongside core-computed data iff the driving side writes it unconditionally before the
+call and nothing on the driving side reads it to decide.*)
+
 **Conversation identity: the subject aggregate's id — minted by the domain, relayed by the mode, never spoken
 by the player.** `[thread #1]` `[thread #3]` `[thread #4]` Two same-kind conversations pending at once
 (fighting two NPCs, each mid hit/retaliate exchange) force the question: under which identifier do the armed
@@ -3185,6 +3254,17 @@ nothing is looked up by it). The named trigger to watch (§2 emergence): a respa
 `itm1` every N ticks") or stacked inventory ("3× `itm1`") would make the *template* a referenced, persistent
 thing — *then* it earns an `ItemKindId`, the authored handle graduates into that id, and the use-case wrapper
 dissolves. Until a domain reference exists, promoting would invent an identity on speculation.
+
+**The stacking trigger fired, and the prediction was half right (#124).** Stacked inventory arrived, and it did
+make the kind *referenced*: every item now carries its kind as `kindRef`, persisted, and countable items are
+grouped by it. It did not make the template *persistent* or *looked up*: nothing resolves a kind to a template,
+and grouping needs only equality between two handles. So the handle entered the model as a plain opaque
+`String` (the `corpseRef` / `opens` precedent), not as an `ItemKindId`. The VO would buy nothing equality does
+not already give, and consistency points the same way: `Offer.itemRef`, which names the same kind of handle and
+*is* resolved (by the ware port, at purchase time), is a `String` too, so an `ItemKindId` would have to retype it
+in the same breath. The lesson for the trigger list: "referenced" and "persistent, looked up" are two thresholds,
+not one. A reference which is only compared stays a handle; the identity earns its VO when the domain resolves
+through it. `AuthoredItem` stays in the use case, for the reason above.
 
 **Batch over per-attempt — why the seam is the whole kind, not a single roll.** A per-attempt
 `spawn(id, hitRoll, sceneRoll)` was the tempting shape, but it keeps `maxTries` in a use-case loop

@@ -33,6 +33,11 @@ import java.util.List;
  * parse-time concern. It sits last in the carrier, after the optional {@code opens}: a positional carrier keeps
  * same-typed parameters apart, so a mis-ordered argument stays a compile error.
  *
+ * <p>{@code countable} is the authored fungibility flag — unauthored means {@code false}. The item's {@code id}
+ * doubles as its kind handle (every instance carries it), so countability needs no second handle. That a
+ * countable item is no container is a gate rule. The flag sits between {@code spawn} and {@code opens} rather than
+ * last, so that no two booleans are adjacent in the positional carrier.
+ *
  * <p>Lombok {@code @Value} (not a Java record), matching the shape used across the codebase.
  */
 @Value
@@ -45,6 +50,10 @@ public class ItemEntry {
     Boolean portable;
     List<ContainsEntry> contains;
     SpawnEntry spawn;
+
+    /** Whether instances of this item are interchangeable, listed and picked as a pile. Unauthored means false. */
+    boolean countable;
+
     String opens;
 
     /** Whether the item is money — one instance counts as one coin toward a price. Unauthored means false. */

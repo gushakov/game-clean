@@ -60,12 +60,18 @@ public class ItemTemplate {
     /** Authored handle of the lock instances open — {@code null} when they open nothing (copied onto every instance). */
     String opens;
 
+    /** Authored handle of this kind — the seed entry's id, copied onto every instance as its {@code kindRef}. */
+    String kindRef;
+
+    /** Whether instances of this kind are interchangeable, listed and picked as a pile (copied onto every instance). */
+    boolean countable;
+
     /** The ground-spawn rule, or {@code null} for a contained-only item that never spawns onto the ground. */
     SpawnRule spawnRule;
 
     @Builder
     public ItemTemplate(String shortDescription, String fullDescription, boolean container, boolean anchored,
-                        boolean currency, String opens, SpawnRule spawnRule) {
+                        boolean currency, String opens, String kindRef, boolean countable, SpawnRule spawnRule) {
         this.shortDescription = requireNonBlank(shortDescription, "item short description");
         this.fullDescription = requireNonBlank(fullDescription, "item full description");
         this.container = container;
@@ -83,13 +89,17 @@ public class ItemTemplate {
             throw new InvalidDomainObjectError("item opens handle must not be blank when present");
         }
         this.opens = opens;
+        // The same kind gate Item runs, on the authored fact: a countable kind names itself and holds nothing.
+        this.kindRef = Item.requireValidKind(kindRef, countable, container);
+        this.countable = countable;
         this.spawnRule = spawnRule;
     }
 
     /**
      * Builds one item instance of this template at the given location, stamped with the given freshly
      * generated id. The descriptions and every instance-copied fact (the container capability, the anchored
-     * stance, the currency flag, the {@code opens} handle) are copied onto the instance — instances hold their
+     * stance, the currency flag, the {@code opens} handle, the kind handle and the countable flag) are copied
+     * onto the instance — instances hold their
      * own state and do not reference the template.
      */
     public Item instanceAt(ItemId id, SceneId location) {
@@ -123,6 +133,8 @@ public class ItemTemplate {
                 .anchored(anchored)
                 .currency(currency)
                 .opens(opens)
+                .kindRef(kindRef)
+                .countable(countable)
                 .build();
     }
 

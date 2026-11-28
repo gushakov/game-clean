@@ -2,6 +2,7 @@ package com.github.gameclean.core.usecase.inventory;
 
 import com.github.gameclean.core.model.combat.HitPoints;
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.ItemId;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.player.Player;
@@ -51,7 +52,7 @@ class TakeFromUseCaseTest {
     @Mock
     private OrientPlayerSubcaseInputPort orientPlayerSubcase;
     @Mock
-    private SelectTargetSubcaseInputPort<List<ItemId>, Item> selectTargetSubcase;
+    private SelectTargetSubcaseInputPort<List<ItemId>, ItemPile> selectTargetSubcase;
     @Mock
     private ItemRepositoryOperationsOutputPort itemOps;
     @Mock
@@ -68,7 +69,7 @@ class TakeFromUseCaseTest {
         Item corpse = container("itm5", "The corpse of a hooded wanderer.");
         Item ring = contained("itm9", "A tarnished silver ring.", corpse);
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(corpse, groundItem("itm1", "A rusty dagger.")));
-        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(ring);
+        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(pileOf(ring));
         runLockAwareTransactionWithResult(txOps);
 
         useCase.playerTakesTargetFrom("ring", "corpse");
@@ -92,7 +93,7 @@ class TakeFromUseCaseTest {
         assertThat(corpse.isAnchored()).isTrue();
         Item ring = contained("itm9", "A tarnished silver ring.", corpse);
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(corpse));
-        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(ring);
+        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(pileOf(ring));
         runLockAwareTransactionWithResult(txOps);
 
         useCase.playerTakesTargetFrom("ring", "corpse");
@@ -112,7 +113,7 @@ class TakeFromUseCaseTest {
         Item ring = contained("itm9", "A tarnished silver ring.", ladenCorpse);
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(emptyCorpse, ladenCorpse, chest));
         when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(emptyCorpse.getId(), ladenCorpse.getId())))
-                .thenReturn(ring);
+                .thenReturn(pileOf(ring));
         runLockAwareTransactionWithResult(txOps);
 
         useCase.playerTakesTargetFrom("ring", "corpse");
@@ -157,7 +158,7 @@ class TakeFromUseCaseTest {
                 .version(1)
                 .build();
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(chest));
-        when(selectTargetSubcase.playerDesignatesTarget("anvil", List.of(chest.getId()))).thenReturn(anvil);
+        when(selectTargetSubcase.playerDesignatesTarget("anvil", List.of(chest.getId()))).thenReturn(pileOf(anvil));
 
         useCase.playerTakesTargetFrom("anvil", "chest");
 
@@ -176,7 +177,7 @@ class TakeFromUseCaseTest {
         Item corpse = container("itm5", "The corpse of a hooded wanderer.");
         Item ring = contained("itm9", "A tarnished silver ring.", corpse);
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(corpse));
-        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(ring);
+        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(pileOf(ring));
         doThrow(new OptimisticLockingError("stale version")).when(itemOps).saveItem(any());
         runLockAwareTransactionWithResult(txOps);
 
@@ -194,7 +195,7 @@ class TakeFromUseCaseTest {
         Item corpse = container("itm5", "The corpse of a hooded wanderer.");
         Item ring = contained("itm9", "A tarnished silver ring.", corpse);
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(corpse));
-        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(ring);
+        when(selectTargetSubcase.playerDesignatesTarget("ring", List.of(corpse.getId()))).thenReturn(pileOf(ring));
         PersistenceOperationsError boom = new PersistenceOperationsError("database unavailable");
         doThrow(boom).when(itemOps).saveItem(any());
         runLockAwareTransactionWithResult(txOps);
@@ -220,7 +221,7 @@ class TakeFromUseCaseTest {
         when(itemOps.findItemsInScene(HERE))
                 .thenReturn(List.of(corpse, chest, groundItem("itm1", "A rusty dagger.")));
         when(selectTargetSubcase.playerDesignatesChosenCandidate(
-                2, List.of("itm8", "itm9"), List.of(corpse.getId(), chest.getId()))).thenReturn(ring);
+                2, List.of("itm8", "itm9"), List.of(corpse.getId(), chest.getId()))).thenReturn(pileOf(ring));
         runLockAwareTransactionWithResult(txOps);
 
         useCase.playerTakesChosenContent(2, List.of("itm8", "itm9"));
@@ -285,7 +286,7 @@ class TakeFromUseCaseTest {
         Item corpse = container("itm5", "The corpse of a hooded wanderer.");
         Item stray = groundItem("itm1", "A rusty dagger.");
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(corpse));
-        when(selectTargetSubcase.playerDesignatesTarget("dagger", List.of(corpse.getId()))).thenReturn(stray);
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", List.of(corpse.getId()))).thenReturn(pileOf(stray));
 
         useCase.playerTakesTargetFrom("dagger", "corpse");
 
@@ -348,5 +349,9 @@ class TakeFromUseCaseTest {
                 .fullDescription("The gate's iron hinges have long since rusted shut.")
                 .exits(List.of())
                 .build();
+    }
+
+    private static ItemPile pileOf(Item item) {
+        return ItemPile.pilesOf(List.of(item)).get(0);
     }
 }
