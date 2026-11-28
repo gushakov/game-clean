@@ -62,6 +62,12 @@ import java.util.Objects;
  * {@code String}, non-blank when present, copied from the template onto every instance; the item answers
  * {@link #opens(Lock)} and the moving use case decides what that means for the exit.
  *
+ * <p>An item carries the <b>kind</b> it was minted from — the nullable {@link #kindRef}, the authoring handle of
+ * its template, copied onto every instance like {@link #opens} (an opaque {@code String}: the model only compares
+ * it, never resolves it). An item may be <b>countable</b>: its kind's instances carry no individuating state, so
+ * the world lists them as one {@link ItemPile} with a count and may hand over any of them. Countable is gated
+ * like currency: a countable item has a kind, and it is no container.
+ *
  * <p>It also carries an opaque optimistic-locking {@link #version} — set by persistence on read, checked by
  * persistence on write — so two actors racing to take the same ground item cannot both succeed (the loser's
  * stale write is rejected). Like {@code DayPhaseLog}, the version is carried on the model but never interpreted
@@ -92,12 +98,19 @@ public class Item implements Designatable {
     /** Authored handle of the lock this item opens — {@code null} when it opens nothing. */
     String opens;
 
+    /** Authored handle of the kind this item was minted from — {@code null} only on rows older than the handle. */
+    String kindRef;
+
+    /** Countable: instances of this item's kind are interchangeable, so the world may group and pick any of them. */
+    boolean countable;
+
     /** Optimistic-locking token — opaque to the domain, managed by persistence, not part of value equality. */
     long version;
 
     @Builder
     public Item(ItemId id, Location location, String shortDescription, String fullDescription,
-                boolean container, boolean anchored, boolean currency, String opens, long version) {
+                boolean container, boolean anchored, boolean currency, String opens,
+                String kindRef, boolean countable, long version) {
         this.id = DomainValidation.requireNonNull(id, "item id must not be null");
         this.location = DomainValidation.requireNonNull(location, "item location must not be null");
         this.shortDescription = requireNonBlank(shortDescription, "item short description");
@@ -117,6 +130,8 @@ public class Item implements Designatable {
             throw new InvalidDomainObjectError("item opens handle must not be blank when present");
         }
         this.opens = opens;
+        this.kindRef = requireValidKind(kindRef, countable, container);
+        this.countable = countable;
         if (version < 0) {
             throw new InvalidDomainObjectError("item version must not be negative, got " + version);
         }
@@ -210,6 +225,23 @@ public class Item implements Designatable {
     public Item droppedAt(SceneId scene) {
         Objects.requireNonNull(scene, "scene must not be null");
         return withLocation(new Location.OnGround(scene));
+    }
+
+    /**
+     * The kind-handle gate, shared with {@link ItemTemplate}: a present handle carries content, and a countable
+     * item has a kind (it is grouped by it) and is no container (a pile of purses would hide what each holds).
+     */
+    static String requireValidKind(String kindRef, boolean countable, boolean container) {
+        if (kindRef != null && kindRef.strip().isEmpty()) {
+            throw new InvalidDomainObjectError("item kind handle must not be blank when present");
+        }
+        if (countable && kindRef == null) {
+            throw new InvalidDomainObjectError("countable item must carry a kind handle");
+        }
+        if (countable && container) {
+            throw new InvalidDomainObjectError("countable item must not be a container");
+        }
+        return kindRef;
     }
 
     private static String requireNonBlank(String value, String what) {

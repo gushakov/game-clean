@@ -1,6 +1,7 @@
 package com.github.gameclean.core.usecase.inventory;
 
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.model.scene.SceneId;
 import com.github.gameclean.core.port.SubcaseAlreadyPresented;
@@ -38,6 +39,9 @@ import java.util.List;
  * the outermost {@code catch → presentError} like any fault (design-notes §5: contested→handler,
  * single-writer→propagate).
  *
+ * <p>{@code select} resolves an {@link ItemPile}; the drop puts down the first of its members, so "drop coin"
+ * while carrying three coins drops one.
+ *
  * <p>On every path exactly one {@code present*} is reached: a subcase presents its own outcome and throws
  * {@link SubcaseAlreadyPresented} (swallowed here as a no-op); the success path presents after the block; the
  * outermost {@code catch} routes anything unhandled to {@code presentError}.
@@ -48,7 +52,7 @@ public class DropUseCase implements DropInputPort {
 
     DropPresenterOutputPort presenter;
     OrientPlayerSubcaseInputPort orientPlayerSubcase;
-    SelectTargetSubcaseInputPort<PlayerId, Item> selectTargetSubcase;
+    SelectTargetSubcaseInputPort<PlayerId, ItemPile> selectTargetSubcase;
     ItemRepositoryOperationsOutputPort itemOps;
     TransactionOperationsOutputPort txOps;
 
@@ -56,8 +60,8 @@ public class DropUseCase implements DropInputPort {
     public void playerDropsTarget(String target) {
         try {
             OrientPlayerResult bearings = orientPlayerSubcase.playerGetsBearings();
-            Item item = selectTargetSubcase.playerDesignatesTarget(target, bearings.getPlayer().getId());
-            dropResolvedItem(bearings.getScene().getId(), item);
+            ItemPile pile = selectTargetSubcase.playerDesignatesTarget(target, bearings.getPlayer().getId());
+            dropResolvedItem(bearings.getScene().getId(), pile.pick(1).get(0));
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {
@@ -69,9 +73,9 @@ public class DropUseCase implements DropInputPort {
     public void playerDropsChosenCandidate(int ordinal, List<String> offeredCandidateTokens) {
         try {
             OrientPlayerResult bearings = orientPlayerSubcase.playerGetsBearings();
-            Item item = selectTargetSubcase.playerDesignatesChosenCandidate(
+            ItemPile pile = selectTargetSubcase.playerDesignatesChosenCandidate(
                     ordinal, offeredCandidateTokens, bearings.getPlayer().getId());
-            dropResolvedItem(bearings.getScene().getId(), item);
+            dropResolvedItem(bearings.getScene().getId(), pile.pick(1).get(0));
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {

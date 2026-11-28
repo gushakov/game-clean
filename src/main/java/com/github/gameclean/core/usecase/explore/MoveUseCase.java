@@ -1,6 +1,7 @@
 package com.github.gameclean.core.usecase.explore;
 
 import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.npc.Npc;
 import com.github.gameclean.core.model.player.Player;
 import com.github.gameclean.core.model.scene.Exit;
@@ -106,7 +107,7 @@ public class MoveUseCase implements MoveInputPort {
             // The items on the ground and the NPCs standing in the scene being entered — fetched for the
             // *target* scene (what the player will see), not the current one. Reads, so they run outside the
             // transaction.
-            List<Item> itemsInEntered = itemOps.findItemsInScene(targetId);
+            List<ItemPile> itemsInEntered = ItemPile.pilesOf(itemOps.findItemsInScene(targetId));
             List<Npc> npcsInEntered = npcOps.findNpcsInScene(targetId);
 
             // One write, one atomic unit. Record the new position; present the entered scene only once the

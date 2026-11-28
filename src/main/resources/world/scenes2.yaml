@@ -326,14 +326,15 @@ items:
       band is worn thin on one side.
 
   # Trading surface (Lantern Alley, scn11 — from the Harbor Steps: `go north`, `go east`).
-  # Money: five coins always lie in the alley itself, so buying needs no hunting. `take coin`
-  # is a menu of identical coins each time until one is left (pick any number).
+  # Money: five coins always lie in the alley itself, so buying needs no hunting. They are
+  # countable, so they list as one pile and `take coin` takes one without a menu.
   - id: itm15
     shortDescription: A green-crusted coin.
     fullDescription: >
       A thin coin of some old harbor mint, its face lost under green crust. It still
       spends here.
     currency: true         # counts as one coin toward a price
+    countable: true        # interchangeable: listed and taken as one pile
     spawn:
       scenes: scn11
       chance: 1/1

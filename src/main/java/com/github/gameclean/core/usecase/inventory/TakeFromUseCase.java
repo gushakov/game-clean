@@ -2,6 +2,7 @@ package com.github.gameclean.core.usecase.inventory;
 
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.model.scene.SceneId;
@@ -50,6 +51,10 @@ import java.util.List;
  * doInTransactionWithResult}, whose lost race comes back as {@link TakeFromAttempt#GOT_AWAY} and is presented
  * as {@code presentItemGotAway}.
  *
+ * <p>{@code select} resolves an {@link ItemPile}, grouped over every searched container; the take receives the
+ * first of its members and names the container that member lies in. A countable kind spread over two
+ * containers is therefore one candidate, and the success names wherever the item handed over came from.
+ *
  * <p>On every path exactly one {@code present*} is reached: a subcase presents its own outcome and throws
  * {@link SubcaseAlreadyPresented} (swallowed here as a no-op); this use case presents no-such-container, the
  * anchored refusal, or — past the block — the take or the lost race; the outermost {@code catch} routes anything
@@ -61,7 +66,7 @@ public class TakeFromUseCase implements TakeFromInputPort {
 
     TakeFromPresenterOutputPort presenter;
     OrientPlayerSubcaseInputPort orientPlayerSubcase;
-    SelectTargetSubcaseInputPort<List<ItemId>, Item> selectTargetSubcase;
+    SelectTargetSubcaseInputPort<List<ItemId>, ItemPile> selectTargetSubcase;
     ItemRepositoryOperationsOutputPort itemOps;
     TransactionOperationsOutputPort txOps;
 
@@ -81,8 +86,8 @@ public class TakeFromUseCase implements TakeFromInputPort {
                 return;
             }
 
-            Item item = selectTargetSubcase.playerDesignatesTarget(itemTarget, idsOf(containers));
-            takeResolvedItem(bearings.getPlayer().getId(), item, containers);
+            ItemPile pile = selectTargetSubcase.playerDesignatesTarget(itemTarget, idsOf(containers));
+            takeResolvedItem(bearings.getPlayer().getId(), pile.pick(1).get(0), containers);
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {
@@ -99,9 +104,9 @@ public class TakeFromUseCase implements TakeFromInputPort {
             // containers are gone the subcase finds nothing and presents "no longer available" itself.
             List<Item> containers = containersOnGround(bearings.getScene().getId());
 
-            Item item = selectTargetSubcase.playerDesignatesChosenCandidate(
+            ItemPile pile = selectTargetSubcase.playerDesignatesChosenCandidate(
                     ordinal, offeredCandidateTokens, idsOf(containers));
-            takeResolvedItem(bearings.getPlayer().getId(), item, containers);
+            takeResolvedItem(bearings.getPlayer().getId(), pile.pick(1).get(0), containers);
         } catch (SubcaseAlreadyPresented e) {
             // The orient or select subcase already presented its outcome; no-op.
         } catch (Exception e) {

@@ -3,6 +3,7 @@ package com.github.gameclean.core.usecase.select;
 import com.github.gameclean.core.model.InvalidDomainObjectError;
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.scene.SceneId;
 import com.github.gameclean.core.port.SubcaseAlreadyPresented;
@@ -38,7 +39,7 @@ class SelectSceneItemSubcaseTest {
     private static final SceneId HERE = SceneId.of("scn1");
 
     @Mock
-    private SelectTargetPresenterOutputPort<Item> presenter;
+    private SelectTargetPresenterOutputPort<ItemPile> presenter;
     @Mock
     private ItemRepositoryOperationsOutputPort itemOps;
 
@@ -52,9 +53,9 @@ class SelectSceneItemSubcaseTest {
         Item dagger = item("itmRt4Xw7Kq", "A rusty dagger.");
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(dagger, item("itmLm2bQ9Zx", "A brass lantern.")));
 
-        Item resolved = subcase.playerDesignatesTarget("dagger", HERE);
+        ItemPile resolved = subcase.playerDesignatesTarget("dagger", HERE);
 
-        assertThat(resolved).isEqualTo(dagger);
+        assertThat(resolved.getMembers()).containsExactly(dagger);
         verifyNoInteractions(presenter);
     }
 
@@ -78,9 +79,58 @@ class SelectSceneItemSubcaseTest {
         assertThatThrownBy(() -> subcase.playerDesignatesTarget("rusty", HERE))
                 .isInstanceOf(SubcaseAlreadyPresented.class);
 
-        ArgumentCaptor<List<Item>> captor = captor();
+        ArgumentCaptor<List<ItemPile>> captor = captor();
         verify(presenter).presentAmbiguousTarget(eq("rusty"), captor.capture());
-        assertThat(captor.getValue()).containsExactlyInAnyOrder(rustyDagger, rustyKey);
+        assertThat(captor.getValue()).extracting(ItemPile::representative).containsExactlyInAnyOrder(rustyDagger, rustyKey);
+    }
+
+    @Test
+    void returnsTheWholePileWhenAFragmentDesignatesACountableKind() {
+        // Three coins of one countable kind are one candidate: a single match, no menu of identical lines.
+        Item first = coin("itmC0inAaaa");
+        Item second = coin("itmC0inBbbb");
+        Item third = coin("itmC0inCccc");
+        when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(third, first, second));
+
+        ItemPile resolved = subcase.playerDesignatesTarget("coin", HERE);
+
+        assertThat(resolved.getMembers()).containsExactly(first, second, third);
+        verifyNoInteractions(presenter);
+    }
+
+    @Test
+    void offersOnePileOfACountableKindBesideAnotherMatchingItem() {
+        Item coin = coin("itmC0inAaaa");
+        Item otherCoin = coin("itmC0inBbbb");
+        Item medal = item("itmMed4lXyz", "A copper medal.");
+        when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(coin, medal, otherCoin));
+
+        assertThatThrownBy(() -> subcase.playerDesignatesTarget("copper", HERE))
+                .isInstanceOf(SubcaseAlreadyPresented.class);
+
+        ArgumentCaptor<List<ItemPile>> captor = captor();
+        verify(presenter).presentAmbiguousTarget(eq("copper"), captor.capture());
+        assertThat(captor.getValue()).extracting(ItemPile::size).containsExactlyInAnyOrder(2, 1);
+    }
+
+    @Test
+    void returnsTheCountablePileAKindTokenNamesWhileAnyOfItsItemsRemains() {
+        // The menu remembered the kind, not one coin: any coin of the kind still lying here answers for it.
+        Item remaining = coin("itmC0inBbbb");
+        when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(remaining));
+
+        ItemPile resolved = subcase.playerDesignatesChosenCandidate(1, List.of("kind:itm3"), HERE);
+
+        assertThat(resolved.getMembers()).containsExactly(remaining);
+        verifyNoInteractions(presenter);
+    }
+
+    @Test
+    void propagatesAKindTokenNamingNoKindWithoutPresenting() {
+        assertThatThrownBy(() -> subcase.playerDesignatesChosenCandidate(1, List.of("kind: "), HERE))
+                .isInstanceOf(InvalidDomainObjectError.class);
+
+        verifyNoInteractions(presenter, itemOps);
     }
 
     // --- playerDesignatesChosenCandidate (designation by choosing from the offer) -------------------
@@ -90,9 +140,9 @@ class SelectSceneItemSubcaseTest {
         Item dagger = item("itmRt4Xw7Kq", "A rusty dagger.");
         when(itemOps.findItemsInScene(HERE)).thenReturn(List.of(dagger));
 
-        Item resolved = subcase.playerDesignatesChosenCandidate(1, List.of("itmRt4Xw7Kq", "itmKey8Pp3a"), HERE);
+        ItemPile resolved = subcase.playerDesignatesChosenCandidate(1, List.of("itmRt4Xw7Kq", "itmKey8Pp3a"), HERE);
 
-        assertThat(resolved).isEqualTo(dagger);
+        assertThat(resolved.getMembers()).containsExactly(dagger);
         verifyNoInteractions(presenter);
     }
 
@@ -149,8 +199,19 @@ class SelectSceneItemSubcaseTest {
                 .build();
     }
 
+    private static Item coin(String id) {
+        return Item.builder()
+                .id(ItemId.of(id))
+                .location(new Location.OnGround(SceneId.of("scn1")))
+                .shortDescription("A copper coin.")
+                .fullDescription("A single dull copper coin.")
+                .kindRef("itm3")
+                .countable(true)
+                .build();
+    }
+
     @SuppressWarnings("unchecked")
-    private static ArgumentCaptor<List<Item>> captor() {
+    private static ArgumentCaptor<List<ItemPile>> captor() {
         return ArgumentCaptor.forClass(List.class);
     }
 }

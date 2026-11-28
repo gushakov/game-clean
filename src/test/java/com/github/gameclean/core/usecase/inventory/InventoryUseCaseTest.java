@@ -4,6 +4,7 @@ import com.github.gameclean.core.model.InvalidDomainObjectError;
 import com.github.gameclean.core.model.combat.HitPoints;
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.item.Location;
 import com.github.gameclean.core.model.player.Player;
 import com.github.gameclean.core.model.player.PlayerId;
@@ -60,7 +61,23 @@ class InventoryUseCaseTest {
 
         useCase.playerReviewsBelongings();
 
-        assertPresentedCarriedItems(keeping);
+        assertPresentedCarriedItems(ItemPile.pilesOf(keeping));
+    }
+
+    @Test
+    void presentsTheCarriedCoinsOfACountableKindAsOnePile() {
+        ambientPlayerResolves();
+        Item firstCoin = heldCoin("itmC0inAaaa");
+        Item secondCoin = heldCoin("itmC0inBbbb");
+        Item whistle = heldItem("itm2", "A tin whistle.");
+        when(itemOps.findItemsHeldBy(SELF)).thenReturn(List.of(secondCoin, whistle, firstCoin));
+
+        useCase.playerReviewsBelongings();
+
+        ArgumentCaptor<List<ItemPile>> captor = carriedItemsCaptor();
+        verify(presenter).presentCarriedItems(captor.capture());
+        assertThat(captor.getValue()).extracting(ItemPile::getMembers)
+                .containsExactly(List.of(firstCoin, secondCoin), List.of(whistle));
     }
 
     @Test
@@ -121,14 +138,25 @@ class InventoryUseCaseTest {
         when(playerRepositoryOps.findPlayer(SELF)).thenReturn(Optional.of(player));
     }
 
-    private void assertPresentedCarriedItems(List<Item> expected) {
-        ArgumentCaptor<List<Item>> captor = carriedItemsCaptor();
+    private void assertPresentedCarriedItems(List<ItemPile> expected) {
+        ArgumentCaptor<List<ItemPile>> captor = carriedItemsCaptor();
         verify(presenter).presentCarriedItems(captor.capture());
         assertThat(captor.getValue()).containsExactlyElementsOf(expected);
     }
 
+    private static Item heldCoin(String id) {
+        return Item.builder()
+                .id(ItemId.of(id))
+                .location(new Location.HeldBy(SELF))
+                .shortDescription("A copper coin.")
+                .fullDescription("A single dull copper coin.")
+                .kindRef("itm3")
+                .countable(true)
+                .build();
+    }
+
     @SuppressWarnings("unchecked")
-    private static ArgumentCaptor<List<Item>> carriedItemsCaptor() {
+    private static ArgumentCaptor<List<ItemPile>> carriedItemsCaptor() {
         return ArgumentCaptor.forClass(List.class);
     }
 

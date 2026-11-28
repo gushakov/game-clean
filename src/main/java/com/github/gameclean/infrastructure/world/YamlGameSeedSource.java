@@ -226,8 +226,9 @@ public class YamlGameSeedSource
      *
      * <p>Every <em>instance-copied</em> fact the entry carries rides onto the template, because the minted instance
      * copies them from it: the {@code opens} handle (a key minted as loot opens its lock exactly like one spawned
-     * from the ground) and the {@code currency} flag (a coin minted as loot is still money). The blueprint
-     * drops the spawn rule, never an instance fact.
+     * from the ground), the {@code currency} flag (a coin minted as loot is still money), and the kind handle
+     * with the {@code countable} flag (a bought or looted coin piles up with the coins of its kind). The
+     * blueprint drops the spawn rule, never an instance fact.
      */
     private static ItemTemplate toTemplate(ItemEntry entry) {
         boolean anchored = entry.getPortable() != null ? !entry.getPortable() : entry.isContainer();
@@ -238,6 +239,8 @@ public class YamlGameSeedSource
                 .anchored(anchored)
                 .currency(entry.isCurrency())
                 .opens(entry.getOpens())
+                .kindRef(entry.getId())
+                .countable(entry.isCountable())
                 .build();
     }
 }

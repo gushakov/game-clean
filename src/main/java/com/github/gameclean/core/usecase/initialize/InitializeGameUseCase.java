@@ -384,6 +384,9 @@ public class InitializeGameUseCase implements InitializeGameInputPort {
                     .anchored(anchored)
                     .currency(entry.isCurrency())
                     .opens(entry.getOpens())
+                    // The authoring handle is the kind every instance carries; countable kinds pile by it.
+                    .kindRef(entry.getId())
+                    .countable(entry.isCountable())
                     .spawnRule(rule)
                     .build();
             authored.add(new AuthoredItem(entry.getId(), template, buildContainments(entry)));

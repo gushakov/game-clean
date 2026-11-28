@@ -2,6 +2,7 @@ package com.github.gameclean.infrastructure.terminal.render;
 
 import com.github.gameclean.core.model.item.Item;
 import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -50,7 +51,7 @@ public class ItemRenderer {
      * "It is empty." Choosing the empty phrasing is formatting this renderer owns; <em>that</em> the item is
      * a container was the use case's decision (a distinct outcome stripe), never inferred here.
      */
-    public void renderContainerContents(Item container, List<Item> contents) {
+    public void renderContainerContents(Item container, List<ItemPile> contents) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.YELLOW).bold())
                 .append(container.getShortDescription())
@@ -65,9 +66,9 @@ public class ItemRenderer {
                     .append("Inside you see:")
                     .style(AttributedStyle.DEFAULT);
             contents.stream()
-                    .map(Item::getShortDescription)
+                    .map(ItemRenderer::pileLine)
                     .sorted()
-                    .forEach(description -> sb.append(System.lineSeparator()).append("  ").append(description));
+                    .forEach(line -> sb.append(System.lineSeparator()).append("  ").append(line));
         }
         console.write(sb);
     }
@@ -86,16 +87,16 @@ public class ItemRenderer {
      * The disambiguation menu: a prompt naming the ambiguous fragment, then the candidates numbered 1..N in
      * the order given (the presenter's stable order), then how to choose.
      */
-    public void renderAmbiguousTarget(String target, List<Item> orderedCandidates) {
+    public void renderAmbiguousTarget(String target, List<ItemPile> orderedCandidates) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.CYAN))
                 .append("Which '%s' do you mean?".formatted(target))
                 .style(AttributedStyle.DEFAULT);
         int number = 1;
-        for (Item candidate : orderedCandidates) {
+        for (ItemPile candidate : orderedCandidates) {
             sb.append(System.lineSeparator())
                     .append("  %d. ".formatted(number++))
-                    .append(candidate.getShortDescription());
+                    .append(pileLine(candidate));
         }
         sb.append(System.lineSeparator()).append("Type the number to choose.");
         console.write(sb);
@@ -183,7 +184,7 @@ public class ItemRenderer {
      * for a stable display order (the persisted collection is unordered). An empty keeping is the same
      * outcome phrased differently — choosing that wording is exactly the formatting this renderer owns.
      */
-    public void renderCarriedItems(List<Item> items) {
+    public void renderCarriedItems(List<ItemPile> items) {
         if (items.isEmpty()) {
             console.write(new AttributedStringBuilder().append("You are carrying nothing."));
             return;
@@ -193,10 +194,20 @@ public class ItemRenderer {
                 .append("You are carrying:")
                 .style(AttributedStyle.DEFAULT);
         items.stream()
-                .map(Item::getShortDescription)
+                .map(ItemRenderer::pileLine)
                 .sorted()
-                .forEach(description -> sb.append(System.lineSeparator()).append("  ").append(description));
+                .forEach(line -> sb.append(System.lineSeparator()).append("  ").append(line));
         console.write(sb);
+    }
+
+    /**
+     * One pile as a listed line: the short description, followed by "(N total)" when the pile holds more than
+     * one item — "A copper coin. (3 total)". The grouping is the model's; this only words the count. Shared by
+     * every listing of items (the ground, the keeping, a container's contents, a disambiguation menu).
+     */
+    public static String pileLine(ItemPile pile) {
+        String description = pile.representative().getShortDescription();
+        return pile.size() > 1 ? "%s (%d total)".formatted(description, pile.size()) : description;
     }
 
     /** The player picked a number outside the offered menu; the menu still stands. */

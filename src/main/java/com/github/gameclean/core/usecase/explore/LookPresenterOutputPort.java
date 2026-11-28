@@ -1,6 +1,6 @@
 package com.github.gameclean.core.usecase.explore;
 
-import com.github.gameclean.core.model.item.Item;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.npc.Npc;
 import com.github.gameclean.core.model.scene.Scene;
 import com.github.gameclean.core.port.ErrorHandlingPresenterOutputPort;
@@ -23,8 +23,8 @@ import java.util.List;
 public interface LookPresenterOutputPort extends ErrorHandlingPresenterOutputPort {
 
     /**
-     * Happy path: render the player's current scene together with the items lying on its ground and the
-     * NPCs standing in it — each empty if none.
+     * Happy path: render the player's current scene together with the items lying on its ground, grouped into
+     * piles (the coins of a countable kind are one pile), and the NPCs standing in it — each empty if none.
      */
-    void presentScene(Scene scene, List<Item> itemsOnGround, List<Npc> npcsPresent);
+    void presentScene(Scene scene, List<ItemPile> itemsOnGround, List<Npc> npcsPresent);
 }

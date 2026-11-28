@@ -142,6 +142,13 @@ scenes:
 # (money that holds other things is a purse, whose contents would ride along uncounted) nor
 # `portable: false` (money bolted to the ground cannot be paid), so `currency: true` together
 # with either is rejected at init.
+#
+# Countable (`countable`, optional): whether the item's instances are interchangeable — no
+# one coin differs from another. Instances of a countable item are listed as one line with a
+# count ("A copper coin. (3 total)") and are designated together, so `take coin` takes one
+# without asking which. The item's `id` is the kind they are grouped by. A countable item may
+# not be a `container` (a pile of purses would hide what each one holds); `countable: true`
+# together with `container: true` is rejected at init. Unauthored = each instance stands alone.
 items:
   - id: itm1
     shortDescription: A rusty dagger.
@@ -166,6 +173,7 @@ items:
   - id: itm3
     shortDescription: A copper coin.
     currency: true               # counts as one coin toward a price (see npcs.offers below)
+    countable: true              # coins are interchangeable: listed and taken as one pile
     fullDescription: >
       A single dull copper coin, the kind that once bought bread at the gate market. One face
       is worn smooth, where a thumb has turned it over and over.

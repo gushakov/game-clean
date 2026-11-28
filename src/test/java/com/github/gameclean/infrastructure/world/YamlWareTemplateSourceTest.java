@@ -34,6 +34,7 @@ class YamlWareTemplateSourceTest {
                 shortDescription: A copper coin.
                 fullDescription: A single dull copper coin.
                 currency: true
+                countable: true
                 spawn:
                   scenes: scn1
                   chance: 1/1
@@ -88,6 +89,21 @@ class YamlWareTemplateSourceTest {
 
         assertThat(coin.isCurrency()).isTrue();
         assertThat(coin.spawnsOnGround()).isFalse();
+    }
+
+    @Test
+    void theWareTemplateCarriesTheKindHandleAndTheCountableFlag() {
+        givenSeed(SEED);
+
+        // A bought coin piles up with the coins of its kind only if the template it is minted from carries
+        // the kind (the authoring id) and the countable flag — the gap #117 closed for opens and currency.
+        ItemTemplate coin = source.loadWareTemplate("itm3");
+        ItemTemplate key = source.loadWareTemplate("itm6");
+
+        assertThat(coin.getKindRef()).isEqualTo("itm3");
+        assertThat(coin.isCountable()).isTrue();
+        assertThat(key.getKindRef()).isEqualTo("itm6");
+        assertThat(key.isCountable()).isFalse();
     }
 
     @Test

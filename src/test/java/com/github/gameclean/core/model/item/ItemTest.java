@@ -231,4 +231,34 @@ class ItemTest {
         assertThatExceptionOfType(InvalidDomainObjectError.class)
                 .isThrownBy(() -> coin().anchored(true).build());
     }
+
+    @Test
+    void the_kind_handle_and_countable_flag_default_absent_and_survive_copy_on_write() {
+        assertThat(item("A rusty dagger.").getKindRef()).isNull();
+        assertThat(item("A rusty dagger.").isCountable()).isFalse();
+
+        Item taken = coin().kindRef("itm3").countable(true).build().takenBy(PlayerId.of("plr1"));
+        assertThat(taken.getKindRef()).isEqualTo("itm3");
+        assertThat(taken.isCountable()).isTrue();
+    }
+
+    @Test
+    void rejects_a_blank_kind_handle() {
+        assertThatExceptionOfType(InvalidDomainObjectError.class)
+                .isThrownBy(() -> coin().kindRef("  ").build());
+    }
+
+    @Test
+    void rejects_a_countable_item_without_a_kind() {
+        // Countable items are grouped by kind: without one there is nothing to group by.
+        assertThatExceptionOfType(InvalidDomainObjectError.class)
+                .isThrownBy(() -> coin().countable(true).build());
+    }
+
+    @Test
+    void rejects_a_countable_container() {
+        // A pile of purses would hide what each one holds.
+        assertThatExceptionOfType(InvalidDomainObjectError.class)
+                .isThrownBy(() -> item("A sack.").withContainer(true).withKindRef("itm9").withCountable(true));
+    }
 }

@@ -1,7 +1,6 @@
 package com.github.gameclean.core.usecase.select;
 
-import com.github.gameclean.core.model.item.Item;
-import com.github.gameclean.core.model.item.ItemId;
+import com.github.gameclean.core.model.item.ItemPile;
 import com.github.gameclean.core.model.player.PlayerId;
 import com.github.gameclean.core.port.persistence.ItemRepositoryOperationsOutputPort;
 
@@ -16,27 +15,25 @@ import java.util.List;
  * <p>The whole dialogue skeleton lives on the base; this concrete binds the two type-specific facts — its
  * provenance (the items held by the given player, through the port it holds; the subcase owns its
  * provisioning, so a parent passes only the {@link PlayerId} coordinate) and its candidate type's token
- * shape (an {@link ItemId}).
+ * shape. The candidates are {@link ItemPile}s, so the coins of one kind are one candidate.
  */
-public class SelectInventoryItemSubcase extends AbstractSelectTargetSubcase<PlayerId, Item> {
+public class SelectInventoryItemSubcase extends AbstractSelectTargetSubcase<PlayerId, ItemPile> {
 
     private final ItemRepositoryOperationsOutputPort itemOps;
 
-    public SelectInventoryItemSubcase(SelectTargetPresenterOutputPort<Item> presenter,
+    public SelectInventoryItemSubcase(SelectTargetPresenterOutputPort<ItemPile> presenter,
                                       ItemRepositoryOperationsOutputPort itemOps) {
         super(presenter);
         this.itemOps = itemOps;
     }
 
     @Override
-    protected List<Item> provisionCandidates(PlayerId holder) {
-        return itemOps.findItemsHeldBy(holder);
+    protected List<ItemPile> provisionCandidates(PlayerId holder) {
+        return ItemPile.pilesOf(itemOps.findItemsHeldBy(holder));
     }
 
     @Override
     protected void requireWellFormedToken(String idToken) {
-        // Reconstitution as pure validity gate — the instance is discarded; only the throw on a malformed
-        // token matters.
-        ItemId.of(idToken);
+        ItemPile.requireWellFormedToken(idToken);
     }
 }
