@@ -29,7 +29,7 @@ import java.util.List;
  * extending a base presenter.
  *
  * <p>It differs from the examine presenter on exactly two axes: its terminal outcomes are <em>take</em>
- * outcomes ({@link #presentItemTaken}, {@link #presentItemGotAway}) rather than the item description, and it
+ * outcomes ({@link #presentItemsTaken}, {@link #presentItemGotAway}) rather than the item description, and it
  * arms the {@link AffordanceContext} with {@link AffordanceKind#TAKE} so a subsequent bare number resumes
  * <em>taking</em>. The disambiguation menu is ordered here once (stable by short description, then id) and the
  * same order is both displayed and remembered, so the visible menu and the latent offer cannot drift — exactly
@@ -47,8 +47,13 @@ public class TerminalTakePresenter
     AffordanceContext affordanceContext;
 
     @Override
-    public void presentItemTaken(Item item) {
-        itemRenderer.renderItemTaken(item);
+    public void presentItemsTaken(List<Item> items) {
+        itemRenderer.renderItemsTaken(items);
+    }
+
+    @Override
+    public void presentNotThatMany(ItemPile pile, int requested) {
+        itemRenderer.renderNotThatManyHere(pile);
     }
 
     @Override

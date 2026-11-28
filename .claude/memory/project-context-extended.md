@@ -252,7 +252,11 @@ Established by the JLine entry-point work (issue #6).
 - **Conversation dispatcher** (`infrastructure/terminal/conversation/`, issues #55/#72) — continuing a
   multi-step dialogue is routed by *kind*, not hardwired. `AffordanceContext` holds one armed **sealed**
   `Affordance` (`AffordanceKind getKind()`), one carrier per family (#79): selection dialogues arm a
-  `SelectionAffordance(kind, List<String> tokens)` via `offer(kind, tokens)`; an ephemeral dialogue (blackjack)
+  `SelectionAffordance(kind, List<String> tokens, int quantity)` via `offer(kind, tokens)` — the quantity is the
+  one field the core did not compute: `ConsoleSession` stamps the player's typed count with
+  `rememberTypedQuantity(n)` before dispatching `take N`/`drop N`, `offer` copies it in, `clear()` resets it to 1,
+  and `AbstractSelectionConversation.resumeWith(ordinal, offer, quantity)` relays it (only `Take`/`Drop` use it;
+  #124); an ephemeral dialogue (blackjack)
   arms an `EphemeralAffordance(kind, Object payload)` — an **opaque envelope** written by the driven presenter,
   never read by the shell — via `arm(kind, payload)`. The XOR is structural (not a half-empty record); `kind` is
   a pure routing key. A

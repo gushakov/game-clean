@@ -37,4 +37,20 @@ class EnglishTest {
         assertThat(English.quantity(0, "second")).isEqualTo("0 seconds");
         assertThat(English.quantity(300, "second")).isEqualTo("300 seconds");
     }
+
+    @Test
+    void nounPhraseDropsTheFullStopAndOneLeadingArticle() {
+        assertThat(English.nounPhrase("A copper coin.")).isEqualTo("copper coin");
+        assertThat(English.nounPhrase("An old lantern.")).isEqualTo("old lantern");
+        assertThat(English.nounPhrase("The key of the cellar.")).isEqualTo("key of the cellar");
+        assertThat(English.nounPhrase("  A green-crusted coin.  ")).isEqualTo("green-crusted coin");
+        // No article, no full stop: left as authored.
+        assertThat(English.nounPhrase("Rope")).isEqualTo("Rope");
+    }
+
+    @Test
+    void nounPhraseCountedReadsAsAPlural() {
+        assertThat(English.quantity(3, English.nounPhrase("A copper coin."))).isEqualTo("3 copper coins");
+        assertThat(English.quantity(1, English.nounPhrase("A rusty dagger."))).isEqualTo("1 rusty dagger");
+    }
 }

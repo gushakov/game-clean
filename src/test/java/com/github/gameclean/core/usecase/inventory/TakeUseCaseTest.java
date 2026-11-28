@@ -30,12 +30,8 @@ import java.util.List;
 import static com.github.gameclean.core.usecase.TransactionPortStubs.runLockAwareTransactionWithResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.*;
 
 /**
  * Interaction tests for {@link TakeUseCase} in isolation — every collaborator is mocked. The use case is pure
@@ -76,7 +72,7 @@ class TakeUseCaseTest {
         when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(pileOf(dagger));
         runLockAwareTransactionWithResult(txOps);
 
-        useCase.playerTakesTarget("dagger");
+        useCase.playerTakesTarget("dagger", 1);
 
         // The item is saved into the player's keeping (location moved, identity and version preserved)...
         Item saved = capturedSavedItem();
@@ -85,7 +81,7 @@ class TakeUseCaseTest {
         // ...and the taken item is presented only once the write has been made, never ahead of it.
         InOrder writeThenPresent = inOrder(itemOps, presenter);
         writeThenPresent.verify(itemOps).saveItem(saved);
-        writeThenPresent.verify(presenter).presentItemTaken(saved);
+        writeThenPresent.verify(presenter).presentItemsTaken(List.of(saved));
         verify(presenter, never()).presentItemGotAway(any());
     }
 
@@ -99,13 +95,13 @@ class TakeUseCaseTest {
                 .thenReturn(ItemPile.pilesOf(List.of(thirdCoin, firstCoin, secondCoin)).get(0));
         runLockAwareTransactionWithResult(txOps);
 
-        useCase.playerTakesTarget("coin");
+        useCase.playerTakesTarget("coin", 1);
 
         // One coin is taken — the first by id — and only that one is written.
         Item saved = capturedSavedItem();
         assertThat(saved.getId()).isEqualTo(firstCoin.getId());
         assertThat(saved.getLocation()).isEqualTo(new Location.HeldBy(PlayerId.of("plr1")));
-        verify(presenter).presentItemTaken(saved);
+        verify(presenter).presentItemsTaken(List.of(saved));
     }
 
     @Test
@@ -116,11 +112,11 @@ class TakeUseCaseTest {
                 .thenReturn(pileOf(dagger));
         runLockAwareTransactionWithResult(txOps);
 
-        useCase.playerTakesChosenCandidate(2, List.of("itm0", "itm1"));
+        useCase.playerTakesChosenCandidate(2, List.of("itm0", "itm1"), 1);
 
         Item saved = capturedSavedItem();
         assertThat(saved.getLocation()).isEqualTo(new Location.HeldBy(PlayerId.of("plr1")));
-        verify(presenter).presentItemTaken(saved);
+        verify(presenter).presentItemsTaken(List.of(saved));
     }
 
     @Test
@@ -132,10 +128,10 @@ class TakeUseCaseTest {
         doThrow(new OptimisticLockingError("stale version")).when(itemOps).saveItem(any());
         runLockAwareTransactionWithResult(txOps);
 
-        useCase.playerTakesTarget("dagger");
+        useCase.playerTakesTarget("dagger", 1);
 
         verify(presenter).presentItemGotAway(ItemId.of("itm1"));
-        verify(presenter, never()).presentItemTaken(any());
+        verify(presenter, never()).presentItemsTaken(any());
         verify(presenter, never()).presentError(any());
     }
 
@@ -148,12 +144,12 @@ class TakeUseCaseTest {
         doThrow(boom).when(itemOps).saveItem(any());
         runLockAwareTransactionWithResult(txOps);
 
-        useCase.playerTakesTarget("dagger");
+        useCase.playerTakesTarget("dagger", 1);
 
         // A fault is not a lost race: it unwinds past the statements after the block, so nothing that
         // follows the transaction runs on a rollback — neither the success nor the "got away" stripe.
         verify(presenter).presentError(boom);
-        verify(presenter, never()).presentItemTaken(any());
+        verify(presenter, never()).presentItemsTaken(any());
         verify(presenter, never()).presentItemGotAway(any());
     }
 
@@ -171,11 +167,130 @@ class TakeUseCaseTest {
                 .build();
         when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(pileOf(chest));
 
-        useCase.playerTakesTarget("chest");
+        useCase.playerTakesTarget("chest", 1);
 
         // A business refusal decided on the domain fact, before any write or transaction opens.
         verify(presenter).presentItemAnchored(chest);
-        verify(presenter, never()).presentItemTaken(any());
+        verify(presenter, never()).presentItemsTaken(any());
+        verifyNoInteractions(itemOps, txOps);
+    }
+
+    // --- quantity --------------------------------------------------------------------------------------
+
+    @Test
+    void takesTheRequestedNumberOfACountablePileTheFirstByIdInOneBlock() {
+        orientedAtScn1();
+        Item firstCoin = groundCoin("itmC0inAaaa");
+        Item secondCoin = groundCoin("itmC0inBbbb");
+        Item thirdCoin = groundCoin("itmC0inCccc");
+        when(selectTargetSubcase.playerDesignatesTarget("coin", HERE))
+                .thenReturn(ItemPile.pilesOf(List.of(thirdCoin, firstCoin, secondCoin)).get(0));
+        runLockAwareTransactionWithResult(txOps);
+
+        useCase.playerTakesTarget("coin", 2);
+
+        // The first two by id are written, both into the player's keeping, and presented together.
+        List<Item> saved = capturedSavedItems(2);
+        assertThat(saved).extracting(Item::getId).containsExactly(firstCoin.getId(), secondCoin.getId());
+        assertThat(saved).extracting(Item::getLocation).containsOnly(new Location.HeldBy(PlayerId.of("plr1")));
+        verify(presenter).presentItemsTaken(saved);
+    }
+
+    @Test
+    void takesTheRequestedNumberThroughTheChosenCandidate() {
+        orientedAtScn1();
+        Item firstCoin = groundCoin("itmC0inAaaa");
+        Item secondCoin = groundCoin("itmC0inBbbb");
+        Item thirdCoin = groundCoin("itmC0inCccc");
+        when(selectTargetSubcase.playerDesignatesChosenCandidate(1, List.of("kind:itm3", "itm1"), HERE))
+                .thenReturn(ItemPile.pilesOf(List.of(firstCoin, secondCoin, thirdCoin)).get(0));
+        runLockAwareTransactionWithResult(txOps);
+
+        // The quantity typed with the designation is relayed with the pick.
+        useCase.playerTakesChosenCandidate(1, List.of("kind:itm3", "itm1"), 3);
+
+        List<Item> saved = capturedSavedItems(3);
+        verify(presenter).presentItemsTaken(saved);
+    }
+
+    @Test
+    void refusesWhenThePileHoldsFewerThanRequestedAndWritesNothing() {
+        orientedAtScn1();
+        ItemPile coins = ItemPile.pilesOf(List.of(groundCoin("itmC0inAaaa"), groundCoin("itmC0inBbbb"))).get(0);
+        when(selectTargetSubcase.playerDesignatesTarget("coin", HERE)).thenReturn(coins);
+
+        useCase.playerTakesTarget("coin", 5);
+
+        // No take-what-is-there: refused with the count, before any transaction opens.
+        verify(presenter).presentNotThatMany(coins, 5);
+        verify(presenter, never()).presentItemsTaken(any());
+        verifyNoInteractions(itemOps, txOps);
+    }
+
+    @Test
+    void refusesTakingSeveralOfANonCountableThingAPileOfOne() {
+        orientedAtScn1();
+        ItemPile dagger = pileOf(groundItem("itm1", "A rusty dagger."));
+        when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenReturn(dagger);
+
+        useCase.playerTakesTarget("dagger", 2);
+
+        verify(presenter).presentNotThatMany(dagger, 2);
+        verifyNoInteractions(itemOps, txOps);
+    }
+
+    @Test
+    void refusesAnAnchoredThingBeforeCountingIt() {
+        orientedAtScn1();
+        Item chest = Item.builder()
+                .id(ItemId.of("itm6"))
+                .location(new Location.OnGround(HERE))
+                .shortDescription("A barnacled sea chest.")
+                .fullDescription("A longer description of the chest.")
+                .container(true)
+                .anchored(true)
+                .version(1)
+                .build();
+        when(selectTargetSubcase.playerDesignatesTarget("chest", HERE)).thenReturn(pileOf(chest));
+
+        useCase.playerTakesTarget("chest", 2);
+
+        // An anchored thing cannot be taken even once, so that is the refusal, not the count.
+        verify(presenter).presentItemAnchored(chest);
+        verify(presenter, never()).presentNotThatMany(any(), anyInt());
+        verifyNoInteractions(itemOps, txOps);
+    }
+
+    @Test
+    void presentsItemGotAwayWhenAnyOfSeveralVersionedWritesLosesTheRace() {
+        orientedAtScn1();
+        Item firstCoin = groundCoin("itmC0inAaaa");
+        Item secondCoin = groundCoin("itmC0inBbbb");
+        when(selectTargetSubcase.playerDesignatesTarget("coin", HERE))
+                .thenReturn(ItemPile.pilesOf(List.of(firstCoin, secondCoin)).get(0));
+        // The first save goes through; the second coin was taken by another actor meanwhile.
+        doNothing().doThrow(new OptimisticLockingError("stale version")).when(itemOps).saveItem(any());
+        runLockAwareTransactionWithResult(txOps);
+
+        useCase.playerTakesTarget("coin", 2);
+
+        // All or nothing: the whole block rolled back, so the take is presented as lost, never as partial.
+        verify(presenter).presentItemGotAway(firstCoin.getId());
+        verify(presenter, never()).presentItemsTaken(any());
+        verify(presenter, never()).presentError(any());
+    }
+
+    @Test
+    void routesANonPositiveQuantityToTheCatchAllWithoutWriting() {
+        orientedAtScn1();
+        when(selectTargetSubcase.playerDesignatesTarget("coin", HERE))
+                .thenReturn(pileOf(groundCoin("itmC0inAaaa")));
+
+        useCase.playerTakesTarget("coin", 0);
+
+        // The driving adapter never sends one: the pile's own precondition fires, a fault, not a player outcome.
+        verify(presenter).presentError(any(IllegalArgumentException.class));
+        verify(presenter, never()).presentNotThatMany(any(), anyInt());
         verifyNoInteractions(itemOps, txOps);
     }
 
@@ -183,7 +298,7 @@ class TakeUseCaseTest {
     void presentsNothingWhenTheOrientSubcaseHasAlreadyPresented() {
         when(orientPlayerSubcase.playerGetsBearings()).thenThrow(new SubcaseAlreadyPresented());
 
-        useCase.playerTakesTarget("dagger");
+        useCase.playerTakesTarget("dagger", 1);
 
         verifyNoInteractions(presenter, selectTargetSubcase, itemOps, txOps);
     }
@@ -193,7 +308,7 @@ class TakeUseCaseTest {
         orientedAtScn1();
         when(selectTargetSubcase.playerDesignatesTarget(any(), any())).thenThrow(new SubcaseAlreadyPresented());
 
-        useCase.playerTakesTarget("rusty");
+        useCase.playerTakesTarget("rusty", 1);
 
         verifyNoInteractions(presenter, itemOps, txOps);
     }
@@ -204,10 +319,10 @@ class TakeUseCaseTest {
         PersistenceOperationsError boom = new PersistenceOperationsError("database unavailable");
         when(selectTargetSubcase.playerDesignatesTarget("dagger", HERE)).thenThrow(boom);
 
-        useCase.playerTakesTarget("dagger");
+        useCase.playerTakesTarget("dagger", 1);
 
         verify(presenter).presentError(boom);
-        verify(presenter, never()).presentItemTaken(any());
+        verify(presenter, never()).presentItemsTaken(any());
         verify(itemOps, never()).saveItem(any());
     }
 
@@ -223,6 +338,12 @@ class TakeUseCaseTest {
         ArgumentCaptor<Item> saved = ArgumentCaptor.forClass(Item.class);
         verify(itemOps).saveItem(saved.capture());
         return saved.getValue();
+    }
+
+    private List<Item> capturedSavedItems(int count) {
+        ArgumentCaptor<Item> saved = ArgumentCaptor.forClass(Item.class);
+        verify(itemOps, times(count)).saveItem(saved.capture());
+        return saved.getAllValues();
     }
 
     private static Item groundItem(String id, String shortDescription) {

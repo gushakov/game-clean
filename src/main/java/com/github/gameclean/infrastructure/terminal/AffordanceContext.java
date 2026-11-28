@@ -33,13 +33,32 @@ public class AffordanceContext {
 
     private Affordance armed;
 
+    /** The quantity the player typed with the designation being dispatched; 1 when none was typed. */
+    private int typedQuantity = 1;
+
+    /**
+     * Remembers the quantity the player typed with the designation the console is about to dispatch
+     * ({@code take 2 coin}), so a menu that designation offers carries it to the pick. Written by the
+     * <em>console</em>, every time it dispatches a counted designation and before the call, so it never depends on
+     * what the use case did: an echo of the player's own input, not a decision. It is the one value in the buffer
+     * that the core did not compute (design-notes §9). Reset to 1 by {@link #clear()}, which the console calls
+     * before every dispatch, so a count never outlives the line that typed it.
+     */
+    public void rememberTypedQuantity(int quantity) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("quantity must be positive, got " + quantity);
+        }
+        this.typedQuantity = quantity;
+    }
+
     /**
      * Arms the buffer with a selection conversation's offered candidates, as raw id tokens, in the order the
      * presenter displayed (and numbered) them — tagged with the {@link AffordanceKind} of the conversation that
-     * offered them so the player's next pick resumes that dialogue.
+     * offered them so the player's next pick resumes that dialogue — together with the quantity the player typed
+     * with the designation that produced the menu.
      */
     public void offer(AffordanceKind kind, List<String> orderedCandidateTokens) {
-        this.armed = new SelectionAffordance(kind, orderedCandidateTokens);
+        this.armed = new SelectionAffordance(kind, orderedCandidateTokens, typedQuantity);
     }
 
     /**
@@ -63,9 +82,10 @@ public class AffordanceContext {
      * Disarms the buffer. Two callers, two meanings, one effect: the <em>dispatcher</em> clears on abandonment
      * (the player did something other than continue the armed dialogue — for an ephemeral conversation that is
      * the forfeit); a <em>presenter</em> clears on a terminal outcome (the conversation completed — the
-     * completion-disarm).
+     * completion-disarm). The typed quantity goes back to 1 with it.
      */
     public void clear() {
         this.armed = null;
+        this.typedQuantity = 1;
     }
 }

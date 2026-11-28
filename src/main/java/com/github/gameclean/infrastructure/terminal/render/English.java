@@ -45,4 +45,26 @@ public final class English {
     public static String quantity(long count, String singular) {
         return count + " " + (count == 1 ? singular : singular + "s");
     }
+
+    /**
+     * The bare noun phrase of a description authored as a standalone line, ready to be counted:
+     * {@code "A copper coin." -> "copper coin"}. Drops the closing full stop and one leading article
+     * ({@code a}, {@code an}, {@code the}); leaves everything else as authored. Paired with
+     * {@link #quantity(long, String)} it words a count of things: {@code "3 copper coins"}. The plural stays
+     * naive, so a description ending in an irregular noun ("A rye loaf.") would read wrongly when counted.
+     */
+    public static String nounPhrase(String description) {
+        String phrase = description.strip();
+        if (phrase.endsWith(".")) {
+            phrase = phrase.substring(0, phrase.length() - 1).strip();
+        }
+        int space = phrase.indexOf(' ');
+        if (space > 0) {
+            String first = phrase.substring(0, space);
+            if (first.equalsIgnoreCase("a") || first.equalsIgnoreCase("an") || first.equalsIgnoreCase("the")) {
+                phrase = phrase.substring(space + 1).strip();
+            }
+        }
+        return phrase;
+    }
 }

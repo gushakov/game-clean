@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Tests for the session-lifetime conversational buffer: a pure single-slot holder that arms the one
@@ -49,6 +50,35 @@ class AffordanceContextTest {
         Affordance armed = context.current();
         assertThat(armed.getKind()).isEqualTo(AffordanceKind.TAKE);
         assertThat(((SelectionAffordance) armed).getTokens()).containsExactly("itmZZZ");
+    }
+
+    @Test
+    void an_offer_carries_a_quantity_of_one_when_none_was_typed() {
+        context.offer(AffordanceKind.TAKE, List.of("kind:itm3"));
+
+        assertThat(((SelectionAffordance) context.current()).getQuantity()).isEqualTo(1);
+    }
+
+    @Test
+    void an_offer_carries_the_quantity_typed_with_the_designation_it_continues() {
+        context.rememberTypedQuantity(2);
+        context.offer(AffordanceKind.TAKE, List.of("kind:itm3", "kind:itm15"));
+
+        assertThat(((SelectionAffordance) context.current()).getQuantity()).isEqualTo(2);
+    }
+
+    @Test
+    void clearing_resets_the_typed_quantity_so_it_never_outlives_its_line() {
+        context.rememberTypedQuantity(2);
+        context.clear();
+        context.offer(AffordanceKind.EXAMINE, List.of("itmAAA", "itmBBB"));
+
+        assertThat(((SelectionAffordance) context.current()).getQuantity()).isEqualTo(1);
+    }
+
+    @Test
+    void a_non_positive_typed_quantity_is_rejected() {
+        assertThatThrownBy(() -> context.rememberTypedQuantity(0)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

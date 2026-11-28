@@ -29,11 +29,8 @@ import java.util.List;
 import static com.github.gameclean.core.usecase.TransactionPortStubs.runTransaction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.*;
 
 /**
  * Interaction tests for {@link DropUseCase} in isolation — every collaborator is mocked; the mirror of
@@ -74,14 +71,14 @@ class DropUseCaseTest {
         when(selectTargetSubcase.playerDesignatesTarget("dagger", SELF)).thenReturn(pileOf(dagger));
         runTransaction(txOps);
 
-        useCase.playerDropsTarget("dagger");
+        useCase.playerDropsTarget("dagger", 1);
 
         // The item is saved onto the ground of the current scene (location moved, identity and version preserved)...
         Item saved = capturedSavedItem();
         assertThat(saved.getId()).isEqualTo(ItemId.of("itm1"));
         assertThat(saved.getLocation()).isEqualTo(new Location.OnGround(HERE));
         // ...and the dropped item is presented only after the write commits.
-        verify(presenter).presentItemDropped(saved);
+        verify(presenter).presentItemsDropped(List.of(saved));
     }
 
     @Test
@@ -92,11 +89,11 @@ class DropUseCaseTest {
                 .thenReturn(pileOf(dagger));
         runTransaction(txOps);
 
-        useCase.playerDropsChosenCandidate(2, List.of("itm0", "itm1"));
+        useCase.playerDropsChosenCandidate(2, List.of("itm0", "itm1"), 1);
 
         Item saved = capturedSavedItem();
         assertThat(saved.getLocation()).isEqualTo(new Location.OnGround(HERE));
-        verify(presenter).presentItemDropped(saved);
+        verify(presenter).presentItemsDropped(List.of(saved));
     }
 
     @Test
@@ -110,17 +107,84 @@ class DropUseCaseTest {
         doThrow(loss).when(itemOps).saveItem(any());
         runTransaction(txOps);
 
-        useCase.playerDropsTarget("dagger");
+        useCase.playerDropsTarget("dagger", 1);
 
         verify(presenter).presentError(loss);
-        verify(presenter, never()).presentItemDropped(any());
+        verify(presenter, never()).presentItemsDropped(any());
+    }
+
+    // --- quantity --------------------------------------------------------------------------------------
+
+    @Test
+    void dropsTheRequestedNumberOfACountablePileTheFirstById() {
+        orientedAtScn1();
+        Item firstCoin = heldCoin("itmC0inAaaa");
+        Item secondCoin = heldCoin("itmC0inBbbb");
+        Item thirdCoin = heldCoin("itmC0inCccc");
+        when(selectTargetSubcase.playerDesignatesTarget("coin", SELF))
+                .thenReturn(ItemPile.pilesOf(List.of(thirdCoin, secondCoin, firstCoin)).get(0));
+        runTransaction(txOps);
+
+        useCase.playerDropsTarget("coin", 2);
+
+        List<Item> saved = capturedSavedItems(2);
+        assertThat(saved).extracting(Item::getId).containsExactly(firstCoin.getId(), secondCoin.getId());
+        assertThat(saved).extracting(Item::getLocation).containsOnly(new Location.OnGround(HERE));
+        verify(presenter).presentItemsDropped(saved);
+    }
+
+    @Test
+    void dropsTheRequestedNumberThroughTheChosenCandidate() {
+        orientedAtScn1();
+        Item firstCoin = heldCoin("itmC0inAaaa");
+        Item secondCoin = heldCoin("itmC0inBbbb");
+        when(selectTargetSubcase.playerDesignatesChosenCandidate(1, List.of("kind:itm3", "itm1"), SELF))
+                .thenReturn(ItemPile.pilesOf(List.of(firstCoin, secondCoin)).get(0));
+        runTransaction(txOps);
+
+        useCase.playerDropsChosenCandidate(1, List.of("kind:itm3", "itm1"), 2);
+
+        List<Item> saved = capturedSavedItems(2);
+        verify(presenter).presentItemsDropped(saved);
+    }
+
+    @Test
+    void refusesWhenCarryingFewerThanRequestedAndWritesNothing() {
+        orientedAtScn1();
+        ItemPile coins = ItemPile.pilesOf(List.of(heldCoin("itmC0inAaaa"), heldCoin("itmC0inBbbb"))).get(0);
+        when(selectTargetSubcase.playerDesignatesTarget("coin", SELF)).thenReturn(coins);
+
+        useCase.playerDropsTarget("coin", 3);
+
+        verify(presenter).presentNotThatMany(coins, 3);
+        verify(presenter, never()).presentItemsDropped(any());
+        verifyNoInteractions(itemOps, txOps);
+    }
+
+    @Test
+    void propagatesALockLossOverSeveralSavesToTheCatchAll() {
+        orientedAtScn1();
+        Item firstCoin = heldCoin("itmC0inAaaa");
+        Item secondCoin = heldCoin("itmC0inBbbb");
+        when(selectTargetSubcase.playerDesignatesTarget("coin", SELF))
+                .thenReturn(ItemPile.pilesOf(List.of(firstCoin, secondCoin)).get(0));
+        // Still unreachable for N saves as for one: the plain block, and the loss rides to the catch-all as itself.
+        OptimisticLockingError loss = new OptimisticLockingError("stale version");
+        doNothing().doThrow(loss).when(itemOps).saveItem(any());
+        runTransaction(txOps);
+
+        useCase.playerDropsTarget("coin", 2);
+
+        verify(presenter).presentError(loss);
+        verify(presenter, never()).presentItemsDropped(any());
+        verify(presenter, never()).presentNotThatMany(any(), anyInt());
     }
 
     @Test
     void presentsNothingWhenTheOrientSubcaseHasAlreadyPresented() {
         when(orientPlayerSubcase.playerGetsBearings()).thenThrow(new SubcaseAlreadyPresented());
 
-        useCase.playerDropsTarget("dagger");
+        useCase.playerDropsTarget("dagger", 1);
 
         verifyNoInteractions(presenter, selectTargetSubcase, itemOps, txOps);
     }
@@ -130,7 +194,7 @@ class DropUseCaseTest {
         orientedAtScn1();
         when(selectTargetSubcase.playerDesignatesTarget(any(), any())).thenThrow(new SubcaseAlreadyPresented());
 
-        useCase.playerDropsTarget("rusty");
+        useCase.playerDropsTarget("rusty", 1);
 
         verifyNoInteractions(presenter, itemOps, txOps);
     }
@@ -141,10 +205,10 @@ class DropUseCaseTest {
         PersistenceOperationsError boom = new PersistenceOperationsError("database unavailable");
         when(selectTargetSubcase.playerDesignatesTarget("dagger", SELF)).thenThrow(boom);
 
-        useCase.playerDropsTarget("dagger");
+        useCase.playerDropsTarget("dagger", 1);
 
         verify(presenter).presentError(boom);
-        verify(presenter, never()).presentItemDropped(any());
+        verify(presenter, never()).presentItemsDropped(any());
         verify(itemOps, never()).saveItem(any());
     }
 
@@ -160,6 +224,24 @@ class DropUseCaseTest {
         ArgumentCaptor<Item> saved = ArgumentCaptor.forClass(Item.class);
         verify(itemOps).saveItem(saved.capture());
         return saved.getValue();
+    }
+
+    private List<Item> capturedSavedItems(int count) {
+        ArgumentCaptor<Item> saved = ArgumentCaptor.forClass(Item.class);
+        verify(itemOps, times(count)).saveItem(saved.capture());
+        return saved.getAllValues();
+    }
+
+    private static Item heldCoin(String id) {
+        return Item.builder()
+                .id(ItemId.of(id))
+                .location(new Location.HeldBy(SELF))
+                .shortDescription("A copper coin.")
+                .fullDescription("A single dull copper coin.")
+                .kindRef("itm3")
+                .countable(true)
+                .version(1)
+                .build();
     }
 
     private static Item heldItem(String id, String shortDescription) {

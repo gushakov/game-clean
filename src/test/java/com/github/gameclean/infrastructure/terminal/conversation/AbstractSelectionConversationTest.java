@@ -28,6 +28,17 @@ class AbstractSelectionConversationTest {
 
         assertThat(conversation.lastOrdinal).isEqualTo(3);
         assertThat(conversation.lastOffer).isEqualTo(offer);
+        assertThat(conversation.lastQuantity).isEqualTo(1);
+    }
+
+    @Test
+    void resume_relays_the_quantity_typed_with_the_designation_the_menu_continues() {
+        RecordingConversation conversation = new RecordingConversation();
+
+        conversation.resume(new SelectCommand(1),
+                new SelectionAffordance(AffordanceKind.TAKE, List.of("kind:itm3", "kind:itm15"), 2));
+
+        assertThat(conversation.lastQuantity).isEqualTo(2);
     }
 
     @Test
@@ -43,6 +54,7 @@ class AbstractSelectionConversationTest {
 
         private int lastOrdinal;
         private List<String> lastOffer;
+        private int lastQuantity;
 
         RecordingConversation() {
             super(null);
@@ -54,9 +66,10 @@ class AbstractSelectionConversationTest {
         }
 
         @Override
-        protected void resumeWith(int ordinal, List<String> offer) {
+        protected void resumeWith(int ordinal, List<String> offer, int quantity) {
             this.lastOrdinal = ordinal;
             this.lastOffer = offer;
+            this.lastQuantity = quantity;
         }
     }
 }
