@@ -3707,6 +3707,43 @@ expert; and `pickSaying` on a silent NPC throws (the behaviour-guard convention)
 explicit — defensible, but chosen, not discussed. The thread's evidence (c) above is therefore no longer
 fully entangled with human review: this slice had none until the PR.
 
+**The verifiable ladder — and the exact two rungs where it stops being mechanical.** `[thread #5]` `put …
+into …` (#128) prompted the sharpest statement yet of this thread's operational thesis. Where the pairing is
+*mechanically verifiable*, it is so because each translation step of the Cockburn pipeline produces an
+artifact checkable for correspondence without taste: text → ports (each "the system…" clause becomes an
+interaction method or a `present*` — the presenter port is the textual outcome list typeset as an interface,
+and completeness is diffable: every branch terminates in exactly one `present*`); ports → orchestration (a
+pure-orchestration use case body reads line-for-line like the procedure — faithful transcription, a genre the
+pattern-completer is native to); orchestration → tests (the obligations are *derived, not invented*: one test
+per `present*`, one per checkpoint, one `verify` per coordinate handed to a subcase — and *omission is
+detectable*, an outcome without a test is a visible set-difference); and the compiler carries the prose's
+share (sealed `Command`/`Location`/`Affordance` turn the LLM's signature failure — silently incomplete — into
+a build failure). For the core, "LLM-writable" and "mechanically verifiable" therefore coincide. The claim
+holds exactly as far as it does, and the two places it stopped this session are worth pinning by name. **(1)
+The text underdetermines the port.** Cockburn's extensions say *refuse when nothing matches*; they do not say
+whether *several* destinations refuse or menu — `take-from`'s identical cardinality searches them all because
+its question is unanswerable, while a destination's is answerable with one more word. That distinction came
+from no artifact; it arrived through the pairing's one `question()` moment of the whole slice — the {1a/1b,
+2a/2b/2c} decisions. The tell generalizes: *the human's load-bearing position is exactly where the text runs
+out and the port is not yet determined.* **(2) Doctrine coverage bounds the mechanical.** The transaction
+shape, present-after-commit, the single-writer argument — all applied mechanically this session because the
+rule table already contained them; the new fact (version checks guard written rows, a by-reference
+destination needs a liveness checkpoint) was *not* in the table and required dialectic — and once ratified
+into these notes it **joins the mechanical set**, so the next by-reference destination costs nothing. The
+boundary of "mechanical all the way" is a function of doctrine coverage, and every settled judgment is a
+ratchet pushing it outward. One scope corollary, kept honest: the claim is a *core* property, earned by the
+dependency rule — the driving edge sits outside the verifiable span, since Cockburn's text says nothing about
+menu-resume state and the remembered container fragment had to be reasoned on the adapter side, where no
+use-case test can see it. Reframed: the pairing is a **two-audience protocol** — the LLM works reliably in
+the mechanical region of text↔port↔use-case↔test correspondence; the human works the two gaps the machinery
+cannot close, authoring/reviewing the procedure and extending the doctrine — and these notes are what make
+the second gap shrink, which makes them load-bearing infrastructure, not documentation. (Promotion candidate,
+flagged not promoted: *the Cockburn-to-code chain is mechanically verifiable over the core because each layer
+has a checkable correspondence with the next and test obligations are derivable from port signatures; the
+residual judgment concentrates at exactly two points — port determination and doctrine extension — and
+ratified judgments there migrate into the mechanical set, so the LLM's domain of reliable operation expands
+with the doctrine library.*)
+
 ## 14. Where canonical DDD keeps the process — combat as the comparative exemplar
 
 `FightNpc` is the most sophisticated interaction so far — multi-actor (the NPC retaliating from another
