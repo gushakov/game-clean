@@ -228,6 +228,29 @@ public class Item implements Designatable {
     }
 
     /**
+     * Puts this item inside a container: returns a new item whose {@link #location} is
+     * {@link Location.Inside} that container, carrying the current {@link #version} forward so the persisting
+     * write is checked against the version the use case read. The mirror of {@link #takenBy(PlayerId)} and
+     * {@link #droppedAt(SceneId)}, with the same copy-on-write mechanics (the original is untouched; {@code @With}
+     * routes through the validating constructor).
+     *
+     * <p>Whether the referenced item <em>can</em> contain — its {@code container} capability, still in reach — is
+     * the inter-aggregate rule the {@code PutInto} use case's checkpoints enforce before calling this, exactly as
+     * {@link Location.Inside}'s javadoc predicted; this mutator holds only the id and cannot reach out to check.
+     *
+     * <p>A null container is a <em>caller programming error</em>, not invalid domain input — the {@code PutInto}
+     * use case always resolves a real container before calling this — so it stays a plain
+     * {@link NullPointerException} (the behaviour-method guard convention), distinct from the construction gate.
+     *
+     * @param container the container item this item is put inside (must not be null)
+     * @return a new item lying inside {@code container}, carrying this item's version
+     */
+    public Item placedInside(ItemId container) {
+        Objects.requireNonNull(container, "container must not be null");
+        return withLocation(new Location.Inside(container));
+    }
+
+    /**
      * The kind-handle gate, shared with {@link ItemTemplate}: a present handle carries content, and a countable
      * item has a kind (it is grouped by it) and is no container (a pile of purses would hide what each holds).
      */

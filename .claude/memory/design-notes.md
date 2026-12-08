@@ -1592,6 +1592,34 @@ optimistic-version idiom for a contested resource generalizes without change to 
 aggregate contested by a background system writer; the discriminator for a select-then-mutate is not "how many
 actors" but "does a second writer touch this aggregate," and a live system writer is just the sharpest case.*)
 
+**`put … into …` closes the inventory criss-cross — and the destination is a *singular*, so its ambiguity
+refuses rather than arms.** `[thread #4]` The four inventory interactions now form a square over *where
+selection reads* × *where the write lands*: `take` (scene → keeping), `drop` (keeping → ground), `take-from`
+(containers → keeping), and `put-into` (keeping → container), which reuses `drop`'s keeping-sourced `select`
+whole and `take-from`'s ground-container filter whole. The symmetry broke in exactly one place, instructively:
+in `take-from` the container fragment is a *search scope* — several matching look-alikes are simply all
+searched, because "which corpse holds the ring" is not a question the player can answer; in `put-into` the
+container is a *destination* — it must be one thing, and "which chest" is a question the player can answer with
+one more word. So several matches is a presented refusal ("name it more precisely"), not a second menu: a
+disambiguation dialogue is earned by an answerable question, not by a cardinality. The write tail carries the
+other lesson. The written rows are the player's own carried items — single-writer, so `drop`'s plain
+transaction and its refusal to mint a got-away twin hold unmodified — but the destination is a **contested *read***:
+another actor can lift the chest between resolving it and committing, and there is no row of the container's to
+version-check (it owns no collection). The version guard therefore cannot see this race at all; the defense is a
+**liveness re-check at the write boundary**, presented as its own outcome (`presentContainerGotAway`), not a
+lock stripe: *version checks guard the rows you write; a by-reference destination needs a checkpoint instead.*
+The stacking dividend (#124) needed nothing new — the source side is `select`'s kind-pile `pick(n)` verbatim
+("put 3 gold into chest"), the destination side groups at read time through `pilesOf` in `examine`. Two smaller
+transcriptions: the menu pick carries the player's *typed container fragment* — the `rememberTypedQuantity` echo
+discipline extended to a designation's second half, so the destination re-resolves against live state by
+fragment rather than minting an identity to remember (the fungibility is `take-from`'s: the chest that answers
+to the name now is the destination); and the parser sheds the count's plural ending from the word *before* the
+preposition, because in the counted two-fragment form it is the item being counted — `drop`'s whole-remainder
+shape would have stripped it from the container instead. (Promotion candidate, flagged not promoted: *a
+select-then-mutate whose destination is a by-reference coordinate splits its concurrency story in two —
+version-checked writes for the rows it owns, a liveness checkpoint for the reference it reads; the single-writer
+label belongs to the write set only.*)
+
 ## 5. Explicit transaction demarcation
 
 **Principle.** Transactions are demarcated *explicitly* through a

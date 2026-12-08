@@ -62,7 +62,7 @@ public sealed interface Location permits Location.OnGround, Location.HeldBy, Loc
      * container C" is a query against this reference. Whether the referenced item can actually contain (its
      * {@code container} capability) is an <em>inter-aggregate</em> rule: this case holds only an id and cannot
      * reach out to check, so the rule is enforced where such locations are created — the seed's containment
-     * validation today, a future {@code put into} interaction's checkpoint tomorrow — exactly as
+     * validation and the {@code PutInto} use case's checkpoints — exactly as
      * {@code exit.target_scene_id} resolution is a use-case rule, not a constructor's.
      */
     @Value

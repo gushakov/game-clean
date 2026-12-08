@@ -32,6 +32,7 @@ public class TerminalGuidancePresenter implements GuidancePresenterOutputPort {
     /** The curated, player-facing command list, shared by both outcomes so they cannot drift. */
     private static final String AVAILABLE_COMMANDS =
             "'look', 'look <target>' / 'examine <target>', 'take [n] <target>', 'take <target> from <container>', 'drop [n] <target>', "
+                    + "'put [n] <target> into <container>', "
                     + "'inventory', 'hit <target>', 'talk <target>', 'buy <ware>', 'play', 'move <exit>', 'now', 'bye'";
 
     Console console;

@@ -58,9 +58,10 @@ public class CommandParser {
         register("take", CommandParser::takeCommand);
         register("get", CommandParser::takeCommand);
         // 'drop'/'put' take the described target as the line remainder (multi-word), like 'take', with the same
-        // optional leading quantity.
+        // optional leading quantity. 'put' additionally splits on an 'in'/'into' into the two-fragment
+        // put-into form — two intents sharing a verb, split by token shape, like 'take' and its 'from'.
         register("drop", CommandParser::dropCommand);
-        register("put", CommandParser::dropCommand);
+        register("put", CommandParser::putCommand);
         // 'hit' is two intents sharing a verb, split by token shape (parsing is this adapter's job): bare
         // 'hit' and the idiomatic 'hit me' are blackjack card talk; any other remainder designates an NPC
         // to strike, multi-word like 'take'.
@@ -188,6 +189,76 @@ public class CommandParser {
                     : new DropCommand(joinRemainder(quantified.getWords()), quantified.getQuantity());
         }
         return new DropCommand(joinRemainder(args));
+    }
+
+    /**
+     * {@code put}: two intents sharing a verb, split by token shape — {@code take}'s {@code from} in a new
+     * guise. Without a standalone {@code in}/{@code into} the whole remainder is the carried target and the
+     * line is the idiomatic {@code drop} ({@code put 2 coins} means {@code drop 2 coins}, its plural handling
+     * and all); with one, the remainder (after any leading quantity) is split on its <em>last</em> such
+     * preposition into the item and the destination container ({@code put 3 gold into chest} — the counted form
+     * the bare {@code take … from …} deliberately refuses, because putting N of a kind in is exactly what
+     * stacking is for). In the counted two-fragment form the count designates the <em>item</em>, so it is the
+     * word before the preposition that sheds the plural ending ("3 copper coins into chest" counts
+     * "copper coin"), where {@code drop}'s whole-remainder shape drops it from the last word. A preposition
+     * with nothing on one side of it names half a command and fits neither form (unknown). The split is purely
+     * lexical — a description containing the word would be read as a split; none is authored, and the grammar
+     * stays a {@code verb [words]} one.
+     */
+    private static Command putCommand(List<String> args) {
+        if (args.isEmpty()) {
+            return null;
+        }
+        if (!hasLeadingQuantity(args)) {
+            int preposition = lastPutPreposition(args);
+            return preposition < 0
+                    ? new DropCommand(joinRemainder(args))
+                    : putIntoCommand(new ArrayList<>(args), preposition, 1);
+        }
+        if (!isMenuNumber(args.getFirst())) {
+            return null;
+        }
+        int quantity = Integer.parseInt(args.getFirst());
+        List<String> words = new ArrayList<>(args.subList(1, args.size()));
+        int preposition = lastPutPreposition(words);
+        if (preposition < 0) {
+            // The plain 'drop [n] <target>' shape, plural handling included (the guard above is its own).
+            return new DropCommand(joinRemainder(quantified(args).getWords()), quantity);
+        }
+        return putIntoCommand(words, preposition, quantity);
+    }
+
+    /**
+     * The two-fragment form from the counted-or-plain words and the index of their last put preposition:
+     * half-empty halves fit neither side and return {@code null} (unknown); a counted designation sheds one
+     * trailing {@code s} from the <em>item</em> half's last word — the word before the preposition — the way
+     * {@code drop} sheds it from its whole remainder's.
+     */
+    private static Command putIntoCommand(List<String> words, int preposition, int quantity) {
+        if (preposition == 0 || preposition == words.size() - 1) {
+            return null;
+        }
+        String countedWord = words.get(preposition - 1);
+        if (quantity > 1 && countedWord.length() > 1
+                && (countedWord.endsWith("s") || countedWord.endsWith("S"))) {
+            words.set(preposition - 1, countedWord.substring(0, countedWord.length() - 1));
+        }
+        return new PutIntoCommand(
+                joinRemainder(words.subList(0, preposition)),
+                joinRemainder(words.subList(preposition + 1, words.size())),
+                quantity);
+    }
+
+    /** The index of the last standalone {@code in}/{@code into} token, or {@code -1} — the {@code from} shape. */
+    private static int lastPutPreposition(List<String> words) {
+        int index = -1;
+        for (int i = 0; i < words.size(); i++) {
+            String word = words.get(i);
+            if (word.equalsIgnoreCase("in") || word.equalsIgnoreCase("into")) {
+                index = i;
+            }
+        }
+        return index;
     }
 
     /** The words after a leading quantity, and the quantity itself. */
