@@ -36,6 +36,9 @@ public class AffordanceContext {
     /** The quantity the player typed with the designation being dispatched; 1 when none was typed. */
     private int typedQuantity = 1;
 
+    /** The destination fragment the player typed with the designation being dispatched; null when none was typed. */
+    private String typedDestination;
+
     /**
      * Remembers the quantity the player typed with the designation the console is about to dispatch
      * ({@code take 2 coin}), so a menu that designation offers carries it to the pick. Written by the
@@ -52,13 +55,25 @@ public class AffordanceContext {
     }
 
     /**
+     * Remembers the destination fragment the player typed with the two-fragment designation the console is
+     * about to dispatch ({@code put 3 coins into chest}), so a menu that designation offers carries it to the
+     * pick — the echo discipline of {@link #rememberTypedQuantity} over the other half of the line: an echo of
+     * the player's own input written before the call, never a reading of what the call did, and the use case
+     * alone re-resolves it against live state. Reset to {@code null} by {@link #clear()}, which the console
+     * calls before every dispatch, so a destination never outlives the line that typed it.
+     */
+    public void rememberTypedDestination(String destination) {
+        this.typedDestination = destination;
+    }
+
+    /**
      * Arms the buffer with a selection conversation's offered candidates, as raw id tokens, in the order the
      * presenter displayed (and numbered) them — tagged with the {@link AffordanceKind} of the conversation that
-     * offered them so the player's next pick resumes that dialogue — together with the quantity the player typed
-     * with the designation that produced the menu.
+     * offered them so the player's next pick resumes that dialogue — together with the quantity and, for a
+     * two-fragment designation, the destination the player typed with the designation that produced the menu.
      */
     public void offer(AffordanceKind kind, List<String> orderedCandidateTokens) {
-        this.armed = new SelectionAffordance(kind, orderedCandidateTokens, typedQuantity);
+        this.armed = new SelectionAffordance(kind, orderedCandidateTokens, typedQuantity, typedDestination);
     }
 
     /**
@@ -82,10 +97,12 @@ public class AffordanceContext {
      * Disarms the buffer. Two callers, two meanings, one effect: the <em>dispatcher</em> clears on abandonment
      * (the player did something other than continue the armed dialogue — for an ephemeral conversation that is
      * the forfeit); a <em>presenter</em> clears on a terminal outcome (the conversation completed — the
-     * completion-disarm). The typed quantity goes back to 1 with it.
+     * completion-disarm). The typed quantity goes back to 1 and the typed destination back to {@code null}
+     * with it.
      */
     public void clear() {
         this.armed = null;
         this.typedQuantity = 1;
+        this.typedDestination = null;
     }
 }
