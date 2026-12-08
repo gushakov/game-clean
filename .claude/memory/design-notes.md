@@ -1592,6 +1592,34 @@ optimistic-version idiom for a contested resource generalizes without change to 
 aggregate contested by a background system writer; the discriminator for a select-then-mutate is not "how many
 actors" but "does a second writer touch this aggregate," and a live system writer is just the sharpest case.*)
 
+**`put … into …` closes the inventory criss-cross — and the destination is a *singular*, so its ambiguity
+refuses rather than arms.** `[thread #4]` The four inventory interactions now form a square over *where
+selection reads* × *where the write lands*: `take` (scene → keeping), `drop` (keeping → ground), `take-from`
+(containers → keeping), and `put-into` (keeping → container), which reuses `drop`'s keeping-sourced `select`
+whole and `take-from`'s ground-container filter whole. The symmetry broke in exactly one place, instructively:
+in `take-from` the container fragment is a *search scope* — several matching look-alikes are simply all
+searched, because "which corpse holds the ring" is not a question the player can answer; in `put-into` the
+container is a *destination* — it must be one thing, and "which chest" is a question the player can answer with
+one more word. So several matches is a presented refusal ("name it more precisely"), not a second menu: a
+disambiguation dialogue is earned by an answerable question, not by a cardinality. The write tail carries the
+other lesson. The written rows are the player's own carried items — single-writer, so `drop`'s plain
+transaction and its refusal to mint a got-away twin hold unmodified — but the destination is a **contested *read***:
+another actor can lift the chest between resolving it and committing, and there is no row of the container's to
+version-check (it owns no collection). The version guard therefore cannot see this race at all; the defense is a
+**liveness re-check at the write boundary**, presented as its own outcome (`presentContainerGotAway`), not a
+lock stripe: *version checks guard the rows you write; a by-reference destination needs a checkpoint instead.*
+The stacking dividend (#124) needed nothing new — the source side is `select`'s kind-pile `pick(n)` verbatim
+("put 3 gold into chest"), the destination side groups at read time through `pilesOf` in `examine`. Two smaller
+transcriptions: the menu pick carries the player's *typed container fragment* — the `rememberTypedQuantity` echo
+discipline extended to a designation's second half, so the destination re-resolves against live state by
+fragment rather than minting an identity to remember (the fungibility is `take-from`'s: the chest that answers
+to the name now is the destination); and the parser sheds the count's plural ending from the word *before* the
+preposition, because in the counted two-fragment form it is the item being counted — `drop`'s whole-remainder
+shape would have stripped it from the container instead. (Promotion candidate, flagged not promoted: *a
+select-then-mutate whose destination is a by-reference coordinate splits its concurrency story in two —
+version-checked writes for the rows it owns, a liveness checkpoint for the reference it reads; the single-writer
+label belongs to the write set only.*)
+
 ## 5. Explicit transaction demarcation
 
 **Principle.** Transactions are demarcated *explicitly* through a
@@ -3678,6 +3706,43 @@ expert; and `pickSaying` on a silent NPC throws (the behaviour-guard convention)
 `Optional`, which forces the use case to ask `hasSayings()` first and so makes the nothing-to-say stripe
 explicit — defensible, but chosen, not discussed. The thread's evidence (c) above is therefore no longer
 fully entangled with human review: this slice had none until the PR.
+
+**The verifiable ladder — and the exact two rungs where it stops being mechanical.** `[thread #5]` `put …
+into …` (#128) prompted the sharpest statement yet of this thread's operational thesis. Where the pairing is
+*mechanically verifiable*, it is so because each translation step of the Cockburn pipeline produces an
+artifact checkable for correspondence without taste: text → ports (each "the system…" clause becomes an
+interaction method or a `present*` — the presenter port is the textual outcome list typeset as an interface,
+and completeness is diffable: every branch terminates in exactly one `present*`); ports → orchestration (a
+pure-orchestration use case body reads line-for-line like the procedure — faithful transcription, a genre the
+pattern-completer is native to); orchestration → tests (the obligations are *derived, not invented*: one test
+per `present*`, one per checkpoint, one `verify` per coordinate handed to a subcase — and *omission is
+detectable*, an outcome without a test is a visible set-difference); and the compiler carries the prose's
+share (sealed `Command`/`Location`/`Affordance` turn the LLM's signature failure — silently incomplete — into
+a build failure). For the core, "LLM-writable" and "mechanically verifiable" therefore coincide. The claim
+holds exactly as far as it does, and the two places it stopped this session are worth pinning by name. **(1)
+The text underdetermines the port.** Cockburn's extensions say *refuse when nothing matches*; they do not say
+whether *several* destinations refuse or menu — `take-from`'s identical cardinality searches them all because
+its question is unanswerable, while a destination's is answerable with one more word. That distinction came
+from no artifact; it arrived through the pairing's one `question()` moment of the whole slice — the {1a/1b,
+2a/2b/2c} decisions. The tell generalizes: *the human's load-bearing position is exactly where the text runs
+out and the port is not yet determined.* **(2) Doctrine coverage bounds the mechanical.** The transaction
+shape, present-after-commit, the single-writer argument — all applied mechanically this session because the
+rule table already contained them; the new fact (version checks guard written rows, a by-reference
+destination needs a liveness checkpoint) was *not* in the table and required dialectic — and once ratified
+into these notes it **joins the mechanical set**, so the next by-reference destination costs nothing. The
+boundary of "mechanical all the way" is a function of doctrine coverage, and every settled judgment is a
+ratchet pushing it outward. One scope corollary, kept honest: the claim is a *core* property, earned by the
+dependency rule — the driving edge sits outside the verifiable span, since Cockburn's text says nothing about
+menu-resume state and the remembered container fragment had to be reasoned on the adapter side, where no
+use-case test can see it. Reframed: the pairing is a **two-audience protocol** — the LLM works reliably in
+the mechanical region of text↔port↔use-case↔test correspondence; the human works the two gaps the machinery
+cannot close, authoring/reviewing the procedure and extending the doctrine — and these notes are what make
+the second gap shrink, which makes them load-bearing infrastructure, not documentation. (Promotion candidate,
+flagged not promoted: *the Cockburn-to-code chain is mechanically verifiable over the core because each layer
+has a checkable correspondence with the next and test obligations are derivable from port signatures; the
+residual judgment concentrates at exactly two points — port determination and doctrine extension — and
+ratified judgments there migrate into the mechanical set, so the LLM's domain of reliable operation expands
+with the doctrine library.*)
 
 ## 14. Where canonical DDD keeps the process — combat as the comparative exemplar
 

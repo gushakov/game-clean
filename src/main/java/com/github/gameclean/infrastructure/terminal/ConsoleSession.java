@@ -10,6 +10,7 @@ import com.github.gameclean.core.usecase.explore.MoveInputPort;
 import com.github.gameclean.core.usecase.guidance.GuidanceInputPort;
 import com.github.gameclean.core.usecase.inventory.DropInputPort;
 import com.github.gameclean.core.usecase.inventory.InventoryInputPort;
+import com.github.gameclean.core.usecase.inventory.PutIntoInputPort;
 import com.github.gameclean.core.usecase.inventory.TakeFromInputPort;
 import com.github.gameclean.core.usecase.inventory.TakeInputPort;
 import com.github.gameclean.core.usecase.parley.TalkToNpcInputPort;
@@ -191,6 +192,8 @@ public class ConsoleSession {
                 case TakeFromCommand takeFrom ->
                         takeTargetFrom(takeFrom.getItemTarget(), takeFrom.getContainerTarget());
                 case DropCommand drop -> dropTarget(drop.getTarget(), drop.getQuantity());
+                case PutIntoCommand putInto ->
+                        putTargetInto(putInto.getItemTarget(), putInto.getContainerTarget(), putInto.getQuantity());
                 case HitCommand hit -> hitTarget(hit.getTarget());
                 case TalkCommand talk -> talkTo(talk.getTarget());
                 case BuyCommand buy -> buyTarget(buy.getTarget());
@@ -254,6 +257,18 @@ public class ConsoleSession {
         affordanceContext.rememberTypedQuantity(quantity);
         DropInputPort dropUseCase = applicationContext.getBean(DropInputPort.class);
         dropUseCase.playerDropsTarget(target, quantity);
+    }
+
+    private void putTargetInto(String itemTarget, String containerTarget, int quantity) {
+        // Same idiom as drop: a fresh prototype use case per interaction; both fragments and the count cross
+        // inward as primitives. An ambiguous item makes the use case present a menu and arm the
+        // AffordanceContext (kind PUT_INTO), so the next bare number resumes putting the chosen item in; the
+        // typed quantity and the typed container fragment are remembered first — both echoes of the player's
+        // own line, carried to the pick the way drop's count is.
+        affordanceContext.rememberTypedQuantity(quantity);
+        affordanceContext.rememberTypedDestination(containerTarget);
+        PutIntoInputPort putIntoUseCase = applicationContext.getBean(PutIntoInputPort.class);
+        putIntoUseCase.playerPutsTargetInto(itemTarget, containerTarget, quantity);
     }
 
     private void hitTarget(String target) {

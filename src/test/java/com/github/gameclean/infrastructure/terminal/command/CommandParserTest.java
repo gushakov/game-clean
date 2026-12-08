@@ -79,6 +79,34 @@ class CommandParserTest {
     }
 
     @Test
+    void parses_put_with_an_in_or_into_as_the_two_fragment_put_into_intent() {
+        assertThat(parser.parse("put ring in chest")).contains(new PutIntoCommand("ring", "chest"));
+        assertThat(parser.parse("put silver ring into oak chest"))
+                .contains(new PutIntoCommand("silver ring", "oak chest"));
+        // The articles are dropped on both halves, as for every described target.
+        assertThat(parser.parse("put the ring into the chest")).contains(new PutIntoCommand("ring", "chest"));
+        // The split is on the LAST standalone preposition — the 'take … from' shape.
+        assertThat(parser.parse("put map in chest in corner")).contains(new PutIntoCommand("map in chest", "corner"));
+        // A counted put into — the counted form 'take … from' refuses, because putting N of a kind in is stacking's own use.
+        assertThat(parser.parse("put 3 gold into chest")).contains(new PutIntoCommand("gold", "chest", 3));
+        assertThat(parser.parse("put 2 copper coins into oak chest"))
+                .contains(new PutIntoCommand("copper coin", "oak chest", 2));
+        // The count designates the item: the plural ending is shed from the word before the preposition, never the container's.
+        assertThat(parser.parse("put 2 copper coins into oak chests"))
+                .contains(new PutIntoCommand("copper coin", "oak chests", 2));
+        // 'in'/'into' as a verb survive the split: only standalone preposition tokens split.
+        assertThat(parser.parse("put coin in the chest")).contains(new PutIntoCommand("coin", "chest"));
+    }
+
+    @Test
+    void put_with_a_preposition_missing_either_half_is_unknown() {
+        assertThat(parser.parse("put into chest")).contains(new UnknownCommand("put into chest"));
+        assertThat(parser.parse("put ring into")).contains(new UnknownCommand("put ring into"));
+        assertThat(parser.parse("put into")).contains(new UnknownCommand("put into"));
+        assertThat(parser.parse("put 2 into chest")).contains(new UnknownCommand("put 2 into chest"));
+    }
+
+    @Test
     void a_take_or_drop_without_a_typed_quantity_asks_for_one() {
         assertThat(parser.parse("take coin")).contains(new TakeCommand("coin", 1));
         assertThat(parser.parse("drop coin")).contains(new DropCommand("coin", 1));

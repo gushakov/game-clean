@@ -31,6 +31,9 @@ public enum AffordanceKind {
     /** A pending {@code drop} disambiguation: the next pick drops the chosen item. */
     DROP,
 
+    /** A pending {@code put … into …} disambiguation: the next pick puts the chosen item into the named container. */
+    PUT_INTO,
+
     /** A pending {@code hit} disambiguation: the next pick strikes the chosen NPC. */
     HIT,
 

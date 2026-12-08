@@ -40,6 +40,8 @@ import com.github.gameclean.core.usecase.inventory.DropInputPort;
 import com.github.gameclean.core.usecase.inventory.DropUseCase;
 import com.github.gameclean.core.usecase.inventory.InventoryInputPort;
 import com.github.gameclean.core.usecase.inventory.InventoryUseCase;
+import com.github.gameclean.core.usecase.inventory.PutIntoInputPort;
+import com.github.gameclean.core.usecase.inventory.PutIntoUseCase;
 import com.github.gameclean.core.usecase.inventory.TakeFromInputPort;
 import com.github.gameclean.core.usecase.inventory.TakeFromUseCase;
 import com.github.gameclean.core.usecase.inventory.TakeInputPort;
@@ -66,6 +68,7 @@ import com.github.gameclean.infrastructure.terminal.conversation.Conversation;
 import com.github.gameclean.infrastructure.terminal.conversation.DropConversation;
 import com.github.gameclean.infrastructure.terminal.conversation.ExamineConversation;
 import com.github.gameclean.infrastructure.terminal.conversation.HitConversation;
+import com.github.gameclean.infrastructure.terminal.conversation.PutIntoConversation;
 import com.github.gameclean.infrastructure.terminal.conversation.TakeConversation;
 import com.github.gameclean.infrastructure.terminal.conversation.TakeFromConversation;
 import com.github.gameclean.infrastructure.terminal.conversation.TalkConversation;
@@ -81,6 +84,7 @@ import com.github.gameclean.infrastructure.terminal.presenter.TerminalInventoryP
 import com.github.gameclean.infrastructure.terminal.presenter.TerminalLookPresenter;
 import com.github.gameclean.infrastructure.terminal.presenter.TerminalMovePresenter;
 import com.github.gameclean.infrastructure.terminal.presenter.TerminalPlayBlackjackPresenter;
+import com.github.gameclean.infrastructure.terminal.presenter.TerminalPutIntoPresenter;
 import com.github.gameclean.infrastructure.terminal.presenter.TerminalSuspendGamePresenter;
 import com.github.gameclean.infrastructure.terminal.presenter.TerminalTakeFromPresenter;
 import com.github.gameclean.infrastructure.terminal.presenter.TerminalTakePresenter;
@@ -258,6 +262,28 @@ public class UseCaseConfig {
 
     @Bean
     @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+    public PutIntoInputPort putIntoUseCase(
+            OrientRenderer orientRenderer,
+            ItemRenderer itemRenderer,
+            Console console,
+            AffordanceContext affordanceContext,
+            PlayerOperationsOutputPort playerOps,
+            PlayerRepositoryOperationsOutputPort playerRepositoryOps,
+            SceneRepositoryOperationsOutputPort sceneOps,
+            ItemRepositoryOperationsOutputPort itemOps,
+            TransactionOperationsOutputPort txOps) {
+        // One presenter instance, shared with the orient and the inventory-sourced select subcases (drop's
+        // provenance — the items come from the player's keeping; only the destination is the container), so
+        // every outcome reaches the same presenter. The use case resolves the destination itself.
+        TerminalPutIntoPresenter presenter =
+                new TerminalPutIntoPresenter(orientRenderer, itemRenderer, console, affordanceContext);
+        OrientPlayerSubcase orient = new OrientPlayerSubcase(presenter, playerOps, playerRepositoryOps, sceneOps);
+        SelectInventoryItemSubcase select = new SelectInventoryItemSubcase(presenter, itemOps);
+        return new PutIntoUseCase(presenter, orient, select, itemOps, txOps);
+    }
+
+    @Bean
+    @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
     public FightNpcInputPort fightNpcUseCase(
             OrientRenderer orientRenderer,
             NpcRenderer npcRenderer,
@@ -404,6 +430,11 @@ public class UseCaseConfig {
     @Bean
     public Conversation dropConversation(ApplicationContext applicationContext) {
         return new DropConversation(applicationContext);
+    }
+
+    @Bean
+    public Conversation putIntoConversation(ApplicationContext applicationContext) {
+        return new PutIntoConversation(applicationContext);
     }
 
     @Bean

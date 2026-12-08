@@ -82,6 +82,33 @@ class AffordanceContextTest {
     }
 
     @Test
+    void an_offer_carries_the_destination_typed_with_a_two_fragment_designation() {
+        context.rememberTypedQuantity(3);
+        context.rememberTypedDestination("chest");
+        context.offer(AffordanceKind.PUT_INTO, List.of("kind:itm3", "itmAAA"));
+
+        SelectionAffordance armed = (SelectionAffordance) context.current();
+        assertThat(armed.getQuantity()).isEqualTo(3);
+        assertThat(armed.getDestination()).isEqualTo("chest");
+    }
+
+    @Test
+    void an_offer_carries_no_destination_when_the_designation_named_none() {
+        context.offer(AffordanceKind.DROP, List.of("itmAAA"));
+
+        assertThat(((SelectionAffordance) context.current()).getDestination()).isNull();
+    }
+
+    @Test
+    void clearing_resets_the_typed_destination_so_it_never_outlives_its_line() {
+        context.rememberTypedDestination("chest");
+        context.clear();
+        context.offer(AffordanceKind.DROP, List.of("itmAAA"));
+
+        assertThat(((SelectionAffordance) context.current()).getDestination()).isNull();
+    }
+
+    @Test
     void arms_an_opaque_payload_tagged_with_its_kind() {
         Object envelope = new Object();
         context.arm(AffordanceKind.BLACKJACK, envelope);

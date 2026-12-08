@@ -20,6 +20,11 @@ import java.util.Objects;
  * designation, and {@link AffordanceContext#offer} copies it in; it is 1 for every designation that carries no
  * count. Like the tokens it is relayed, never read to decide: the use case asks whether the pile holds that many.
  *
+ * <p>And, for the two-fragment designations, the <b>destination fragment</b> the player typed
+ * ({@code put 3 coins into chest}): the same echo discipline as the quantity — the player's own input, kept so
+ * the pick re-resolves the destination the menu does not carry. {@code null} for every designation that names
+ * one thing, as for every selection conversation so far.
+ *
  * @see Affordance
  */
 @Value
@@ -33,17 +38,26 @@ public class SelectionAffordance implements Affordance {
     /** The quantity the player typed with the designation this menu continues; 1 when none was typed. */
     int quantity;
 
-    public SelectionAffordance(AffordanceKind kind, List<String> tokens, int quantity) {
+    /** The destination fragment the designation named, for two-fragment designations ({@code put … into …}); else null. */
+    String destination;
+
+    public SelectionAffordance(AffordanceKind kind, List<String> tokens, int quantity, String destination) {
         this.kind = Objects.requireNonNull(kind, "kind must not be null");
         this.tokens = List.copyOf(Objects.requireNonNull(tokens, "tokens must not be null"));
         if (quantity < 1) {
             throw new IllegalArgumentException("quantity must be positive, got " + quantity);
         }
         this.quantity = quantity;
+        this.destination = destination;
     }
 
-    /** An offer continuing a designation with no typed quantity: one. */
+    /** An offer continuing a designation with no typed quantity and no destination: one, none. */
     public SelectionAffordance(AffordanceKind kind, List<String> tokens) {
-        this(kind, tokens, 1);
+        this(kind, tokens, 1, null);
+    }
+
+    /** An offer continuing a counted designation with no destination (the {@code take}/{@code drop} shape). */
+    public SelectionAffordance(AffordanceKind kind, List<String> tokens, int quantity) {
+        this(kind, tokens, quantity, null);
     }
 }

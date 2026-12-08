@@ -12,8 +12,9 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 /**
  * Tests for the {@link Item} aggregate: {@link Item#matches(String)} (the side-effect-free designation query),
- * the {@link Item#takenBy(PlayerId)} / {@link Item#droppedAt(SceneId)} copy-on-write pair that moves an item
- * between the ground and a player's keeping, and the always-valid construction gate. Pinning these directly
+ * the {@link Item#takenBy(PlayerId)} / {@link Item#droppedAt(SceneId)} / {@link Item#placedInside(ItemId)}
+ * copy-on-write trio that moves an item between the ground, a player's keeping and a container, and the
+ * always-valid construction gate. Pinning these directly
  * here (rather than only through the use-case tests) is the testability dividend of keeping the behaviour on
  * the model.
  */
@@ -103,6 +104,32 @@ class ItemTest {
     void droppedAt_a_null_scene_is_a_caller_bug() {
         // A null collaborator to a behaviour method is a plain NPE, not the construction gate's error.
         assertThatNullPointerException().isThrownBy(() -> item("A rusty dagger.").droppedAt(null));
+    }
+
+    @Test
+    void placedInside_moves_the_item_into_a_container_preserving_id_and_version() {
+        Item held = Item.builder()
+                .id(ItemId.of("itm1"))
+                .location(new Location.HeldBy(PlayerId.of("plr1")))
+                .shortDescription("A rusty dagger.")
+                .fullDescription("A longer description.")
+                .version(3)
+                .build();
+
+        Item placed = held.placedInside(ItemId.of("itm7"));
+
+        // Copy-on-write mirror of droppedAt: inside the container, same identity, version carried for the
+        // guarded write. Whether the referenced item can contain is the PutInto use case's checkpoint, not this.
+        assertThat(placed.getLocation()).isEqualTo(new Location.Inside(ItemId.of("itm7")));
+        assertThat(placed.getId()).isEqualTo(ItemId.of("itm1"));
+        assertThat(placed.getVersion()).isEqualTo(3);
+        assertThat(held.getLocation()).isEqualTo(new Location.HeldBy(PlayerId.of("plr1")));   // original untouched
+    }
+
+    @Test
+    void placedInside_a_null_container_is_a_caller_bug() {
+        // A null collaborator to a behaviour method is a plain NPE, not the construction gate's error.
+        assertThatNullPointerException().isThrownBy(() -> item("A rusty dagger.").placedInside(null));
     }
 
     @Test

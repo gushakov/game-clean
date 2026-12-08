@@ -200,6 +200,45 @@ public class ItemRenderer {
         console.write(sb);
     }
 
+    /**
+     * Confirmation that the player has put items into a container: one item by its short description, several
+     * (always of one countable kind) as a count, both descriptions recast for mid-sentence use — "You put 3
+     * copper coins into an oak chest." The putting-in twin of {@link #renderItemTakenFrom}.
+     */
+    public void renderItemsPutInto(List<Item> items, Item container) {
+        AttributedStringBuilder sb = new AttributedStringBuilder();
+        sb.style(AttributedStyle.DEFAULT.foreground(AttributedStyle.GREEN))
+                .append("You put %s into %s.".formatted(
+                        items.size() == 1
+                                ? midSentence(items.getFirst().getShortDescription())
+                                : counted(items),
+                        midSentence(container.getShortDescription())));
+        console.write(sb);
+    }
+
+    /** No container on the ground here is designated by the fragment — the putting-in twin of {@link #renderNoSuchContainer}. */
+    public void renderNoSuchPutIntoContainer(String containerTarget) {
+        console.printError("You see nothing like '%s' here to put things into.".formatted(containerTarget));
+    }
+
+    /**
+     * The fragment designates several containers on the ground here — unlike a {@code take … from …} search, a
+     * destination must be one thing, so the player is asked to name it more precisely.
+     */
+    public void renderAmbiguousContainer(String containerTarget) {
+        console.printError("You see several things here like '%s' — name the one to put things into more precisely."
+                .formatted(containerTarget));
+    }
+
+    /**
+     * The destination was on the ground when resolved but another actor moved it first — the putting-in twin of
+     * {@link #renderItemGotAway}, naming the container that is no longer within reach.
+     */
+    public void renderContainerGotAway(Item container) {
+        console.printError("Someone got there first — %s is no longer here."
+                .formatted(midSentence(container.getShortDescription())));
+    }
+
     /** Several items of one kind worded as a count of the first one's description: "3 copper coins". */
     private static String counted(List<Item> items) {
         return English.quantity(items.size(), English.nounPhrase(items.getFirst().getShortDescription()));
